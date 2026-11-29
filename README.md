@@ -18,3 +18,9 @@ Netlify publica automáticamente cada cambio en la rama `main` (sin build; direc
 Los datos del usuario viven en Firestore bajo `users/{uid}/...`; nunca se guardan en este repositorio.
 
 Última prueba de publicación automática: 2026-11-27
+
+## Tapicería Universal (carpeta `tapiceria/`)
+Segunda app en el mismo proyecto de Firebase, publicada en su propio sitio (`tapiceria-universal`).
+El mismo flujo de GitHub publica los dos sitios al hacer cambios en `main`.
+Datos en Firestore bajo `tapiceria/negocio/...`; solo entran los correos listados en `firestore.rules`.
+Subir `VERSION` de `tapiceria/sw.js` en cada cambio.

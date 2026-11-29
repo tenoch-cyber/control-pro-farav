@@ -1,8 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Control Pro: cada usuario solo ve sus propios datos
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Tapicería Universal: solo las cuentas de esta lista
+    match /tapiceria/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['CORREO_DE_LA_TAPICERIA@gmail.com', 'TU_CORREO@gmail.com'];
     }
   }
 }
