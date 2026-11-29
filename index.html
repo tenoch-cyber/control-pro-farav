@@ -66,7 +66,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .seg{display:grid;background:var(--seg);border-radius:12px;padding:4px;gap:4px}
 .seg button{min-height:38px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer}
 .seg button.pi{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;min-height:52px}.seg button.pi svg{width:18px;height:18px}[data-pay=efectivo] svg,[data-ppay=efectivo] svg{color:#34d399}[data-pay=transferencia] svg,[data-ppay=transferencia] svg{color:#60a5fa}[data-pay=tarjeta] svg,[data-ppay=tarjeta] svg{color:#c084fc}[data-pay=mixto] svg,[data-ppay=mixto] svg{color:#fbbf24}
-.seg button.on{background:var(--segon);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.seg button.on{background:var(--acc2);color:#fff;box-shadow:0 0 0 2px #93c5fd inset,0 2px 8px rgba(37,99,235,.45);font-weight:800}.seg button.on svg{color:#fff!important}.seg button.pi.on:after{content:'✓';position:absolute;top:4px;right:7px;font-size:12px;font-weight:900}.seg button.pi{position:relative}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--seg);font-size:13px;font-weight:500;color:var(--lab);cursor:pointer}
 .chips button.on{background:var(--ink);color:#0b0d10;border-color:var(--ink)}
@@ -170,7 +170,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
