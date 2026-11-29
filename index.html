@@ -89,7 +89,7 @@ th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px soli
 th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:600}
 .btn.wa{background:#0b2e1c;border-color:#165c36;color:#4ade80}
 .wa2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.wa3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}.wa3 .btn{min-height:42px;font-size:12px;padding:0 4px}
-.chk{display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:14px}.chk input{width:22px;height:22px;accent-color:#22c55e}
+.chk[hidden]{display:none}.chk{display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:14px}.chk input{width:22px;height:22px;accent-color:#22c55e}
 .cnote{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--ambbg);border:1px solid #4a3410;color:#fedf89;font-size:13px}
 .amts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}.amts button{min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--seg);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer}
 body.light{--bg:#f4f5f7;--card:#ffffff;--line:#d0d5dd;--line2:#e4e7ec;--ink:#0b0d12;--mute:#475467;--lab:#344054;--dim:#667085;--link:#1d4ed8;--ok:#067647;--bad:#d92d20;--amb:#b54708;--okbg:#dcfae6;--badbg:#fee4e2;--ambbg:#fef0c7;--blubg:#dbeafe;--seg:#eef0f3;--segon:#ffffff;font-size:17px}
@@ -149,12 +149,7 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;font-family:ui-monosp
 body.nb{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 body.nb nav.tabs{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 body.nb .toast{bottom:calc(164px + env(safe-area-inset-bottom))}
-.nbfoot{display:block;position:absolute;left:16px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;color:var(--dim)}
-body.nb .nbfoot{bottom:calc(30px + env(safe-area-inset-bottom))}
-body:not(.nb) nav.tabs{padding-bottom:calc(26px + env(safe-area-inset-bottom))}
-body:not(.nb){padding-bottom:calc(104px + env(safe-area-inset-bottom))}
-body:not(.nb) .panel{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
-body:not(.nb) .toast{bottom:calc(116px + env(safe-area-inset-bottom))}
+.nbfoot{display:none}
 .sfoot{position:fixed;z-index:41;pointer-events:none}
 body.nb .panel{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
@@ -1081,7 +1076,7 @@ let pinBuf = '', hiddenAt = 0;
 function lock() {
   if (!pinOn() || document.getElementById('lockScr')) return;
   pinBuf = ''; const d = document.createElement('div'); d.className = 'lock'; d.id = 'lockScr';
-  d.innerHTML = `<img src="icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><b style="font-size:18px">Escribe tu PIN</b><div class="dots">${'<i></i>'.repeat(4)}</div><div class="kp">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-pk="${n}">${n}</button>`).join('')}<span></span><button type="button" data-pk="0">0</button><button type="button" class="nb" data-pk="x">⌫</button></div><button type="button" class="btn" data-act="pinforgot" style="background:none;border:0;color:var(--mute);font-size:13px">Olvidé mi PIN · entrar con Google</button><div style="position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-size:11px;color:var(--dim)">Control Pro · © 2026 Grupo Farav</div>`;
+  d.innerHTML = `<img src="icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><b style="font-size:18px">Escribe tu PIN</b><div class="dots">${'<i></i>'.repeat(4)}</div><div class="kp">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-pk="${n}">${n}</button>`).join('')}<span></span><button type="button" data-pk="0">0</button><button type="button" class="nb" data-pk="x">⌫</button></div><button type="button" class="btn" data-act="pinforgot" style="background:none;border:0;color:var(--mute);font-size:13px">Olvidé mi PIN · entrar con Google</button>`;
   document.body.appendChild(d);
 }
 const unlock = () => { const d = document.getElementById('lockScr'); if (d) d.remove(); pinBuf = ''; };
