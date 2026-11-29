@@ -167,7 +167,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -292,7 +292,7 @@ const VPRE = ['Seguro', 'Tarjeta de circulación', 'Licencia', 'Verificación', 
 const daysTo = f => Math.round((new Date(f + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const vencTxt = r => { const d = daysTo(r.fecha); return d < 0 ? ['Vencido hace ' + (-d) + (d === -1 ? ' día' : ' días'), 'var(--bad)', 'var(--badbg)'] : d === 0 ? ['Vence hoy', 'var(--bad)', 'var(--badbg)'] : d <= 30 ? ['Vence en ' + d + (d === 1 ? ' día' : ' días'), 'var(--amb)', 'var(--ambbg)'] : ['Vence el ' + fdate(r.fecha, { day: 'numeric', month: 'short', year: 'numeric' }), 'var(--mute)', 'var(--seg)']; };
 const vencList = () => live('venc').filter(r => r.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
-function alerts() { const o = odo(), t = today(), out = []; for (const v of enCamino()) { const hrs = (Date.now() - num(v.createdAt)) / 36e5; if (v.createdAt && hrs >= 2) out.push(`\u0002${esc(v.lugar || 'Pedido')} lleva ${Math.floor(hrs)} h en camino: entrégalo o cancélalo`); } for (const v of vencList()) { const d = daysTo(v.fecha); if (d <= 15) out.push(`\u0001${esc(v.nombre || 'Documento')}: ${d < 0 ? 'vencido desde el ' + fdate(v.fecha, { day: 'numeric', month: 'short' }) : d === 0 ? 'vence hoy' : 'vence en ' + d + (d === 1 ? ' día' : ' días')}`); } for (const m of live('mant')) { if (m.proxKm && o && o >= num(m.proxKm) - 300) out.push(`${esc(m.servicio || 'Servicio')}: toca a los ${num(m.proxKm).toLocaleString('es-MX')} km (vas en ${o.toLocaleString('es-MX')})`); if (m.proxFecha && m.proxFecha <= t) out.push(`${esc(m.servicio || 'Servicio')}: fecha programada ${fdate(m.proxFecha)}`); } return [...new Set(out)].map(a => `<div class="alert">${ic(a[0] === '\u0001' ? 'cal' : a[0] === '\u0002' ? 'bag' : 'wrench')}<span>${a.replace(/^[\u0001\u0002]/, '')}</span></div>`).join(''); }
+function alerts() { const o = odo(), t = today(), out = []; for (const v of enCamino()) { const hrs = (Date.now() - num(v.createdAt)) / 36e5; if (v.createdAt && hrs >= 2) out.push(`\u0002${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))} lleva ${Math.floor(hrs)} h en camino: entrégalo o cancélalo`); } for (const v of vencList()) { const d = daysTo(v.fecha); if (d <= 15) out.push(`\u0001${esc(v.nombre || 'Documento')}: ${d < 0 ? 'vencido desde el ' + fdate(v.fecha, { day: 'numeric', month: 'short' }) : d === 0 ? 'vence hoy' : 'vence en ' + d + (d === 1 ? ' día' : ' días')}`); } for (const m of live('mant')) { if (m.proxKm && o && o >= num(m.proxKm) - 300) out.push(`${esc(m.servicio || 'Servicio')}: toca a los ${num(m.proxKm).toLocaleString('es-MX')} km (vas en ${o.toLocaleString('es-MX')})`); if (m.proxFecha && m.proxFecha <= t) out.push(`${esc(m.servicio || 'Servicio')}: fecha programada ${fdate(m.proxFecha)}`); } return [...new Set(out)].map(a => `<div class="alert">${ic(a[0] === '\u0001' ? 'cal' : a[0] === '\u0002' ? 'bag' : 'wrench')}<span>${a.replace(/^[\u0001\u0002]/, '')}</span></div>`).join(''); }
 function payTxt(c, v) { if (!v.pago || !PAGOS[v.pago]) return 'Sin forma de pago'; if (v.pago !== 'mixto' || !v.montos) return PAGOS[v.pago]; return 'Mixto: ' + K3.filter(k => num(v.montos[k])).map(k => PAGOS[k] + ' ' + $m(v.montos[k])).join(' + '); }
 
 /* Movimientos unificados (estilo estado de cuenta) */
@@ -302,7 +302,7 @@ function movs(filterFn) {
     if (isG(v)) out.push({ c: 'viajes', r: v, ico: 'out', cls: 'gout', bg: 'var(--badbg)', fg: 'var(--bad)', t: v.nota || 'Gasto', s: 'Gasto · ' + payTxt('viajes', v), a: -num(v.costo) });
     else if (st(v) === 'camino') out.push({ c: 'viajes', r: v, ico: 'bike', cls: 'gcc', bg: 'var(--ambbg)', fg: 'var(--amb)', t: v.lugar || 'Pedido', s: 'En camino · adelantaste ' + $m(v.pedido) + ' (' + (PAGOS[v.pedidoPago] || 'sin forma') + ')', a: -num(v.pedido) });
     else if (st(v) === 'cancelado') out.push({ c: 'viajes', r: v, ico: 'x', cls: 'gout', bg: 'var(--badbg)', fg: 'var(--bad)', t: (v.lugar || 'Pedido') + ' · cancelado', s: 'Pedido cancelado · perdiste ' + $m(v.pedido), a: -num(v.pedido) });
-    else { const d = difOf(v); out.push({ c: 'viajes', r: v, ico: 'bike', cls: 'gin', bg: 'var(--blubg)', fg: 'var(--link)', t: v.lugar || 'Viaje', s: [hasPed(v) ? 'pedido ' + $m(v.pedido) + ' (' + (PAGOS[v.pedidoPago] || '?') + ')' : '', num(v.tips) ? 'propina ' + $m(v.tips) : '', d < -0.009 ? 'pagó ' + $m(-d) + ' de menos' : d > 0.009 ? 'pagó ' + $m(d) + ' de más' : '', num(v.km) ? kmTxt(v.km) : '', payTxt('viajes', v), v.tconf === false && trOf(v) > 0 ? '⏳ transf. por confirmar' : '', v.foto ? '📎 comprobante' : '', ccOf(v) ? '' : 'sin Call Center', v.nota || ''].filter(Boolean).join(' · '), a: num(v.costo) }); }
+    else { const d = difOf(v); out.push({ c: 'viajes', r: v, ico: 'bike', cls: 'gin', bg: 'var(--blubg)', fg: 'var(--link)', t: (v.lugar || 'Viaje') + (v.negocio ? ' · ' + v.negocio : ''), s: [hasPed(v) ? 'pedido ' + $m(v.pedido) + ' (' + (PAGOS[v.pedidoPago] || '?') + ')' : '', num(v.tips) ? 'propina ' + $m(v.tips) : '', d < -0.009 ? 'pagó ' + $m(-d) + ' de menos' : d > 0.009 ? 'pagó ' + $m(d) + ' de más' : '', num(v.km) ? kmTxt(v.km) : '', payTxt('viajes', v), v.tconf === false && trOf(v) > 0 ? '⏳ transf. por confirmar' : '', v.foto ? '📎 comprobante' : '', ccOf(v) ? '' : 'sin Call Center', v.nota || ''].filter(Boolean).join(' · '), a: num(v.costo) }); }
   }
   for (const g of live('gasolina')) out.push({ c: 'gasolina', r: g, ico: 'fuel', cls: 'gout', bg: 'var(--seg)', fg: 'var(--ink)', t: 'Gasolina · ' + f1(g.litros) + ' L', s: num(g.km).toLocaleString('es-MX') + ' km · ' + payTxt('gasolina', g), a: -num(g.importe) });
   for (const m of live('mant')) out.push({ c: 'mant', r: m, ico: 'wrench', cls: 'gout', bg: 'var(--seg)', fg: 'var(--ink)', t: m.servicio || m.producto || 'Taller', s: (m.tipo || 'Taller') + ' · ' + payTxt('mant', m), a: -mantTot(m) });
@@ -370,7 +370,7 @@ function vInicio() {
 
 function caminoCard() {
   const l = enCamino(); if (!l.length) return '';
-  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc(v.lugar || 'Pedido')}</b><small>${hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : 'Sin pedido adelantado'}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
+  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : 'Sin pedido adelantado'}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
 }
 function cajaCard(d) {
   const c = caja(d);
@@ -544,7 +544,7 @@ function saveCobro(del) {
 }
 const fv = id => ((document.getElementById(id) || {}).value || '').trim();
 const saludo = () => { const hr = new Date().getHours(), s = hr < 12 ? 'buen día' : hr < 19 ? 'buenas tardes' : 'buenas noches', n = fv('f_cliente').split(/\s+/)[0]; return 'Hola' + (n ? ', ' + n : '') + ', ' + s + ' 👋'; };
-const deLugar = () => { const l = fv('f_lugar'); return l && !EXC.includes(norm(l)) ? ' de *' + l + '*' : ''; };
+const deLugar = () => { const l = fv('f_lugar'), n = fv('f_negocio'); if (n && isExcL(l)) return ' de *' + n + '*'; return l && !EXC.includes(norm(l)) ? ' de *' + l + '*' : ''; };
 function waSend(L) {
   const tel = fv('f_tel'), n = waNum(tel);
   if (tel && !n) { document.getElementById('ferr').textContent = 'Revisa el teléfono: deben ser 10 dígitos.'; return; }
@@ -736,6 +736,14 @@ function saveCambio() {
   const prev = form.id ? S.cambios[form.id] : { id: newId('cb') };
   save('cambios', { ...prev, tipo: form.ct, quien, monto, fecha, nota }); closeSheet(); toast('Cambio guardado');
 }
+/* Negocio real cuando el lugar es Vigs / Turepa / Personal (siguen sin contar Call Center) */
+const isExcL = l => EXC.includes(norm(l || '')) && norm(l || '') !== 'gasto';
+const negocios = () => { const c = {}; live('viajes').forEach(v => { const n = (v.negocio || '').trim(); if (n) c[n] = (c[n] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]); };
+function negChips(q) { const f = fold(q), l = negocios().filter(x => !f ? true : fold(x) !== f && fold(x).includes(f)).slice(0, 6); return l.map(x => `<button type="button" data-neg="${esc(x)}">${esc(x)}</button>`).join(''); }
+function negHtml(lugar, val) {
+  if (!isExcL(lugar)) return '';
+  return `<label for="f_negocio">Negocio donde recoges (opcional)</label><input class="inp" id="f_negocio" value="${esc(val || '')}" autocomplete="off" autocapitalize="words" placeholder="Ej. Pollos El Güero"><div class="chips" id="negChips" style="margin-top:8px">${negChips(val || '')}</div><p class="hint">Sigue contando como ${esc(lugar)} (sin los $5 del Call Center). El cliente verá este nombre en WhatsApp.</p>`;
+}
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div>`;
 function openForm(kind, id) {
@@ -748,7 +756,7 @@ function openForm(kind, id) {
   const fld = ([k, l, t, req]) => {
     const v = esc(r[k] ?? '');
     if (t === 'tipo') return `<label for="f_${k}">${l}</label><select class="inp" id="f_${k}">${TIPOS.map(o => `<option${o === r[k] ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
-    if (t === 'lugar') return `<label for="f_${k}">${l} *</label><input class="inp" id="f_${k}" value="${v}" autocomplete="off" autocapitalize="words" placeholder="Escribe y elige de la lista"><div class="chips" id="lugChips" style="margin-top:8px">${lugChips(r[k] || '')}</div>`;
+    if (t === 'lugar') return `<label for="f_${k}">${l} *</label><input class="inp" id="f_${k}" value="${v}" autocomplete="off" autocapitalize="words" placeholder="Escribe y elige de la lista"><div class="chips" id="lugChips" style="margin-top:8px">${lugChips(r[k] || '')}</div><div id="negBox">${negHtml(r[k], r.negocio)}</div>`;
     if (t === 'tel') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" type="tel" inputmode="tel" autocomplete="off" value="${v}" placeholder="10 dígitos">`;
     if (t === 'cli') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" autocapitalize="words" value="${v}" placeholder="Nombre">`;
     if (t === 'dir') return `<div class="chips" id="cliChips" style="margin-top:8px"></div><div id="cliNote">${cliHist(r.tel)}${cliNoteHtml(r.tel)}</div><label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" value="${v}" placeholder="Pega aquí la ubicación que te mandó o escribe la dirección"><div id="lastDir"></div><div id="navBox">${navBtn(r[k])}</div>`;
@@ -811,6 +819,7 @@ function collect() {
   o[F0.big[0]] = num(big);
   for (const [k, , t, req] of F0.f) { const v = document.getElementById('f_' + k).value; if (req && v.trim() === '') return [null, 'Completa los campos marcados con *.']; o[k] = t === 'number' ? (v === '' ? null : num(v)) : v.trim(); }
   if (!o.fecha) return [null, 'Elige la fecha.'];
+  { const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio; }
   if (form.kind === 'recoger') {
     if (num(o.pedido) > 0 && !form.ppay) return [null, 'Elige cómo pagaste el pedido.'];
     o.pedidoPago = num(o.pedido) > 0 ? form.ppay : null; if (!(num(o.pedido) > 0)) o.pedido = null; o.estado = st(prev) === 'cancelado' ? 'cancelado' : 'camino';
@@ -993,7 +1002,8 @@ document.addEventListener('click', async e => {
   if (d.resumen) { resumenWA(d.resumen); return; }
   if (d.venc) { if (S.venc[d.venc]) openVenc(d.venc); return; }
   if (d.vchip) { document.getElementById('v_nombre').value = d.vchip; return; }
-  if (d.chip) { document.getElementById('f_lugar').value = d.chip; document.getElementById('lugChips').innerHTML = lugChips(d.chip); updForm(); return; }
+  if (d.chip) { document.getElementById('f_lugar').value = d.chip; document.getElementById('lugChips').innerHTML = lugChips(d.chip); const nb = document.getElementById('negBox'); if (nb) nb.innerHTML = negHtml(d.chip, fv('f_negocio')); updForm(); return; }
+  if (d.neg) { document.getElementById('f_negocio').value = d.neg; document.getElementById('negChips').innerHTML = ''; return; }
   if (d.fp) { fPay = d.fp; render(); return; }
   if (d.fall) { fAll = d.fall === '1'; render(); return; }
   if (d.per) { period = d.per; selBar = null; render(); return; }
@@ -1047,7 +1057,7 @@ function closeIfOpen() { if (document.getElementById('sheet').classList.contains
 document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('change', e => { if (e.target.id === 'f_foto') fotoPick(e.target.files && e.target.files[0]); });
 document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
-document.addEventListener('input', e => { if (!form) return; if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
+document.addEventListener('input', e => { if (!form) return; if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'dayIn' && e.target.value) { dayView = e.target.value; render(); }
   if (e.target.id === 'fondoIn') { const dd = e.target.dataset.d, v = e.target.value === '' ? 0 : num(e.target.value); if (v === fondoOf(dd)) return; save('fondos', { ...(S.fondos[dd] || {}), id: dd, fecha: dd, monto: v }); toast('Fondo fijo guardado'); }
