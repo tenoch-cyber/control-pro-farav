@@ -81,6 +81,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .bars i{display:block;width:100%;max-width:30px;border-radius:7px 7px 3px 3px;background:#3d4f66}
 .bars i.hi{background:var(--link)}.bars i.z{background:var(--seg)}
 .bars span{font-size:10px;font-weight:600;color:var(--mute)}
+.bars div{cursor:pointer;border-radius:8px;padding-top:4px}.bars div.sel{background:rgba(96,165,250,.14)}.bars div.sel i{background:#60a5fa!important}.bars div.sel span{color:var(--ink)}
+.bdet{margin-top:10px;padding:12px;border-radius:12px;background:var(--seg);border:1px solid var(--line)}
 .daynav{display:flex;align-items:center;gap:8px}
 .daynav input{flex:1;text-align:center}
 .tbl{overflow-x:auto;margin:0 -4px}
@@ -165,7 +167,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -193,6 +195,7 @@ const DATA_COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'd
 const EXC = ['vigs', 'turepa', 'personal', 'gasto'];
 const K3 = ['efectivo', 'transferencia', 'tarjeta'];
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', mixto: 'Mixto' };
+let selBar = null;
 let user = null, S = {}, meta = {}, unsubs = [], tab = 'inicio', dayView = today(), period = 'semana', fPay = 'todos', fAll = false, installEvt = null;
 COLS.forEach(c => { S[c] = {}; meta[c] = { pending: false, cache: true, got: false }; });
 try { tab = localStorage.getItem('cp_tab') || 'inicio'; } catch (e) {}
@@ -400,11 +403,20 @@ function vMovs() {
 
 function bars() {
   const t = today(); let items = [];
-  if (period === 'semana') { const ws = new Date(weekStart() + 'T12:00'); for (let i = 0; i < 7; i++) { const d = new Date(ws); d.setDate(ws.getDate() + i); const f = iso(d); items.push({ l: 'LMMJVSD'[i], v: f > t ? 0 : sumDay(live('viajes').filter(v => v.fecha === f), gasOn(f)).real, hi: f === t }); } }
-  else if (period === 'mes') { const n = +t.slice(8, 10); for (let i = 1; i <= n; i++) { const f = t.slice(0, 8) + String(i).padStart(2, '0'); items.push({ l: i % 5 === 1 ? String(i) : '', v: sumDay(live('viajes').filter(v => v.fecha === f), gasOn(f)).real, hi: f === t }); } }
-  else { const ms = [...new Set(live('viajes').map(v => String(v.fecha).slice(0, 7)))].filter(Boolean).sort().slice(-12); items = ms.map(m => { const r = sumRange(m + '-01', m + '-31'); return { l: fdate(m + '-01', { month: 'short' }).replace('.', ''), v: r.real, hi: m === t.slice(0, 7) }; }); }
+  if (period === 'semana') { const ws = new Date(weekStart() + 'T12:00'); for (let i = 0; i < 7; i++) { const d = new Date(ws); d.setDate(ws.getDate() + i); const f = iso(d); items.push({ k: f, l: 'LMMJVSD'[i], v: f > t ? 0 : sumDay(live('viajes').filter(v => v.fecha === f), gasOn(f)).real, hi: f === t, fut: f > t }); } }
+  else if (period === 'mes') { const n = +t.slice(8, 10); for (let i = 1; i <= n; i++) { const f = t.slice(0, 8) + String(i).padStart(2, '0'); items.push({ k: f, l: i % 5 === 1 ? String(i) : '', v: sumDay(live('viajes').filter(v => v.fecha === f), gasOn(f)).real, hi: f === t }); } }
+  else { const ms = [...new Set(live('viajes').map(v => String(v.fecha).slice(0, 7)))].filter(Boolean).sort().slice(-12); items = ms.map(m => { const r = sumRange(m + '-01', m + '-31'); return { k: m, l: fdate(m + '-01', { month: 'short' }).replace('.', ''), v: r.real, hi: m === t.slice(0, 7) }; }); }
+  if (selBar && !items.some(i => i.k === selBar && !i.fut)) selBar = null;
   const mx = Math.max(1, ...items.map(i => i.v));
-  return `<div class="bars" style="grid-template-columns:repeat(${Math.max(items.length, 1)},minmax(0,1fr))">${items.map(i => `<div><i class="${i.hi ? 'hi' : i.v > 0 ? '' : 'z'}" style="height:${i.v > 0 ? Math.max(5, Math.round(i.v / mx * 92)) : 4}px"></i><span>${esc(i.l)}</span></div>`).join('')}</div>`;
+  return `<div class="bars" style="grid-template-columns:repeat(${Math.max(items.length, 1)},minmax(0,1fr))">${items.map(i => `<div ${i.fut ? '' : `data-bar="${i.k}"`} class="${selBar === i.k ? 'sel' : ''}"><i class="${i.hi ? 'hi' : i.v > 0 ? '' : 'z'}" style="height:${i.v > 0 ? Math.max(5, Math.round(i.v / mx * 92)) : 4}px"></i><span>${esc(i.l)}</span></div>`).join('')}</div>${barDetail()}`;
+}
+function barDetail() {
+  if (!selBar) return '<p class="hint" style="margin-top:8px;text-align:center">Toca una barra para ver el detalle</p>';
+  const month = selBar.length === 7, s = month ? sumRange(selBar + '-01', selBar + '-31') : (() => { const x = sumDay(live('viajes').filter(v => v.fecha === selBar), gasOn(selBar)); x.neta = x.real - x.cc; return x; })();
+  const title = month ? fdate(selBar + '-01', { month: 'long', year: 'numeric' }) : fdate(selBar, { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<div class="bdet"><div class="row" style="align-items:flex-start"><div><div class="lbl">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</div><div style="font-size:24px;font-weight:800">${$m(s.real)}</div><div class="lbl">Dinero real</div></div><div style="text-align:right"><div class="lbl">Ganancia neta</div><b>${$m(s.neta)}</b></div></div>
+  <div class="kv"><span>Pedidos</span><b>${s.p}</b></div><div class="kv"><span>Viajes</span><b class="gin">+${$m(s.ing)}</b></div><div class="kv"><span>Propinas</span><b class="gin">+${$m(s.tip)}</b></div><div class="kv"><span>Gasolina y gastos</span><b class="gout">−${$m(num(s.gl) + num(s.gas))}</b></div>${s.perd ? `<div class="kv"><span>Pérdidas</span><b class="gout">−${$m(s.perd)}</b></div>` : ''}<div class="kv"><span>Call Center</span><b class="gcc">−${$m(s.cc)}</b></div>
+  ${month ? '' : `<button class="btn wide" type="button" data-verdia="${selBar}" style="margin-top:10px">Ver movimientos de ese día ›</button>`}</div>`;
 }
 
 function vReportes() {
@@ -959,7 +971,7 @@ let tt; function toast(t, fn, label = 'Deshacer') { const el = document.getEleme
 const kindOf = (c, r) => c === 'viajes' ? (isG(r) ? 'gasto' : st(r) === 'cancelado' ? 'recoger' : 'viaje') : c;
 let logoutArm = false;
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button,[data-go]'); if (!b) return;
+  const b = e.target.closest('button,[data-go],[data-bar]'); if (!b) return;
   const d = b.dataset;
   if (d.go) { tab = d.go; try { localStorage.setItem('cp_tab', tab); } catch (x) {} closeIfOpen(); render(); scrollTo(0, 0); return; }
   if (d.new) { if (d.new === 'deuda') openDeuda(); else if (d.new === 'cambio') openCambio(); else openForm(d.new); return; }
@@ -984,7 +996,9 @@ document.addEventListener('click', async e => {
   if (d.chip) { document.getElementById('f_lugar').value = d.chip; document.getElementById('lugChips').innerHTML = lugChips(d.chip); updForm(); return; }
   if (d.fp) { fPay = d.fp; render(); return; }
   if (d.fall) { fAll = d.fall === '1'; render(); return; }
-  if (d.per) { period = d.per; render(); return; }
+  if (d.per) { period = d.per; selBar = null; render(); return; }
+  if (d.bar) { selBar = selBar === d.bar ? null : d.bar; render(); return; }
+  if (d.verdia) { dayView = d.verdia; tab = 'movs'; try { localStorage.setItem('cp_tab', tab); } catch (x) {} render(); scrollTo(0, 0); return; }
   if (d.day) { const x = new Date(dayView + 'T12:00'); x.setDate(x.getDate() + +d.day); dayView = iso(x); render(); return; }
   switch (d.act) {
     case 'nuevo': openChooser(); break;
