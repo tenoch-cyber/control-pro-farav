@@ -561,7 +561,7 @@ function sendWA() {
   L.push('', '¡Gracias por su preferencia!');
   waSend(L);
 }
-const waCamino = () => waSend([saludo(), 'Ya recogí su pedido' + deLugar() + ' y voy en camino 🛵. Llego en unos minutos.', '', '¿Me podría indicar alguna referencia de su domicilio para que me sea más fácil y rápida la entrega de su pedido? 😎']);
+const waCamino = () => waSend([saludo(), 'Ya recogí su pedido' + deLugar() + ' y voy en camino 🛵. Llego en unos minutos.', '', '¿Me podría compartir alguna referencia de su domicilio? (color de la fachada, portón, un negocio cercano…) Así la entrega será más fácil y rápida 😎']);
 const waLlegue = () => waSend(['Hola' + (fv('f_cliente') ? ', ' + fv('f_cliente').split(/\s+/)[0] : '') + ' 👋', 'Ya llegué con su pedido' + deLugar() + ', estoy afuera. 📍']);
 /* Clientes guardados (de viajes anteriores con teléfono) */
 function clientes() {
