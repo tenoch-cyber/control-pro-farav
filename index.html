@@ -104,6 +104,7 @@ body.light .btn.light,body.light .toast{color:#ffffff}body.light .toast button{c
 details.cli{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:0 12px}details.cli>summary{list-style:none;cursor:pointer;padding:13px 0;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center}details.cli>summary::-webkit-details-marker{display:none}details.cli>summary:after{content:'▾';color:var(--mute)}details.cli[open]>summary:after{content:'▴'}details.cli[open]{padding-bottom:12px}
 .cblk{margin-top:14px;border:1px solid #165c36;border-radius:14px;padding:12px;background:rgba(22,92,54,.12)}.cblk .lbl svg{width:16px;height:16px;flex:none}.cblk .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.cblk .g4 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer;padding:4px}.cblk .g4 button span{font-size:20px;line-height:1}
 .savebar{position:sticky;bottom:0;margin:14px -18px 0;padding:10px 18px 12px;background:linear-gradient(transparent,#0b0c0f 18px);z-index:2}body.light .savebar{background:linear-gradient(transparent,#fff 18px)}body.light .cblk{background:#ecfdf3}
+@keyframes swL{from{transform:translateX(42px);opacity:.25}to{transform:none;opacity:1}}@keyframes swR{from{transform:translateX(-42px);opacity:.25}to{transform:none;opacity:1}}.wrap.swL{animation:swL .22s ease-out}.wrap.swR{animation:swR .22s ease-out}
 .moved{position:fixed;inset:0;z-index:300;background:#07080a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}.wa2 .btn{min-height:42px;font-size:13px;padding:0 8px}
 .lock{position:fixed;inset:0;z-index:200;background:#07080a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px}
 .lock .dots{display:flex;gap:14px}.lock .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mute)}.lock .dots i.f{background:var(--ink);border-color:var(--ink)}
@@ -167,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.7.3';
+const VERSION = '1.8.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -1135,6 +1136,27 @@ if (/netlify\.app$/.test(location.hostname)) {
   mv.innerHTML = `<img src="icon-192.png" alt="" style="width:84px;height:84px;border-radius:20px"><b style="font-size:20px">Control Pro se mudó</b><p style="color:var(--mute);max-width:320px;line-height:1.5">Ahora la app está en <b style="color:var(--ink)">grupofarav.web.app</b>. Tus datos están ahí mismo: solo entra con tu cuenta de Google.</p><a class="btn pri wide" href="https://grupofarav.web.app/" style="max-width:320px">Abrir la nueva dirección</a><p class="hint" style="max-width:320px">Después instálala desde Chrome (⋮ → Instalar app) y borra este ícono.</p><div style="position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-size:11px;color:var(--dim)">Control Pro · © 2026 Grupo Farav</div>`;
   document.body.appendChild(mv);
 }
+/* ---------- Deslizar entre pantallas (además de los botones) ---------- */
+const SWIPE_TABS = ['inicio', 'movs', 'reportes', 'moto'];
+let sw0 = null;
+document.addEventListener('touchstart', e => {
+  sw0 = null;
+  if (!user || e.touches.length !== 1 || sheetOpen() || document.getElementById('lockScr') || document.querySelector('.moved')) return;
+  const t = e.touches[0], W = innerWidth;
+  if (t.clientX < 28 || t.clientX > W - 28) return; // orillas: gesto "atrás" de Android
+  if (e.target.closest('input,select,textarea,.chips,.amts,.seg,nav.tabs,.daynav')) return;
+  sw0 = { x: t.clientX, y: t.clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!sw0) return; const t = e.changedTouches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; sw0 = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || dt > 700) return;
+  const i = SWIPE_TABS.indexOf(tab); if (i < 0) return;
+  const j = i + (dx < 0 ? 1 : -1); if (j < 0 || j >= SWIPE_TABS.length) return;
+  tab = SWIPE_TABS[j]; try { localStorage.setItem('cp_tab', tab); } catch (x) {}
+  render(); scrollTo(0, 0);
+  const w = document.querySelector('#app .wrap'); if (w) w.classList.add(dx < 0 ? 'swL' : 'swR');
+}, { passive: true });
+
 A.onAuthStateChanged(auth, u => {
   user = u;
   if (!u) { unsubs.forEach(x => x()); unsubs = []; COLS.forEach(c => { S[c] = {}; }); document.getElementById('app').innerHTML = vLogin(lastErr); return; }
