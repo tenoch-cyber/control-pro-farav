@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -745,6 +745,19 @@ function negHtml(lugar, val) {
   if (!isExcL(lugar)) return '';
   return `<label for="f_negocio">Negocio donde recoges (opcional)</label><input class="inp" id="f_negocio" value="${esc(val || '')}" autocomplete="off" autocapitalize="words" placeholder="Ej. Pollos El Güero"><div class="chips" id="negChips" style="margin-top:8px">${negChips(val || '')}</div><p class="hint">Sigue contando como ${esc(lugar)} (sin los $5 del Call Center). El cliente verá este nombre en WhatsApp.</p>`;
 }
+/* Guardar cambios de un pedido en camino sin entregarlo */
+function saveCamino() {
+  const cur = S.viajes[form.id]; if (!cur) return;
+  const o = { ...cur }, val = id => { const el = document.getElementById(id); return el ? el.value.trim() : null; };
+  for (const k of ['lugar', 'cliente', 'tel', 'dir', 'nota', 'fecha']) { const v = val('f_' + k); if (v !== null) o[k] = v; }
+  if (!o.lugar) { document.getElementById('ferr').textContent = 'Escribe el lugar.'; return; }
+  const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio;
+  if (document.getElementById('f_costo')) o.costo = gv('f_costo') || null;
+  if (document.getElementById('f_tips')) o.tips = gv('f_tips') || null;
+  if (document.getElementById('f_pedido')) { const p = gv('f_pedido'); if (p > 0) { o.pedido = p; o.pedidoPago = form.ppay || cur.pedidoPago || null; } else { o.pedido = null; o.pedidoPago = null; } }
+  if (form.foto) { F.setDoc(docRef('fotos', o.id), { id: o.id, img: form.foto, updatedAt: Date.now() }).catch(() => {}); o.foto = true; }
+  save('viajes', o); closeSheet(); toast('Cambios guardados · sigue en camino');
+}
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div>`;
 function openForm(kind, id) {
@@ -785,7 +798,7 @@ function openForm(kind, id) {
   <div id="fotoBox" style="margin-top:12px">${r.foto ? `<button class="btn wide" type="button" data-act="verfoto" style="color:var(--link)">${ic('clip')} Ver comprobante</button>` : ''}<label class="btn wide" style="margin-top:8px;cursor:pointer">${ic('clip')} ${r.foto ? 'Cambiar comprobante' : 'Adjuntar comprobante (foto)'}<input type="file" id="f_foto" accept="image/*" hidden></label><p class="hint" id="fotoHint"></p></div>` : ''}${kind === 'viaje' ? gpsNote(r, entregar ? 'entregar' : 'viaje', id) : ''}
   ${kind === 'viaje' || kind === 'recoger' ? `<div class="cblk"><div class="lbl" style="display:flex;gap:6px;align-items:center;color:#4ade80">${ic('wa')} Avisar al cliente</div><div class="g4"><button type="button" data-act="wa"><span>🧾</span>Cuenta</button><button type="button" data-act="wacam"><span>🛵</span>En camino</button><button type="button" data-act="wallegue"><span>📍</span>Ya llegué</button><button type="button" data-act="call"><span>📞</span>Llamar</button></div></div>` : ''}
   <p class="hint" id="ferr" style="color:var(--bad)"></p>
-  <div class="savebar"><button class="btn wide pri" type="submit">${saveTxt}</button>
+  <div class="savebar"><button class="btn wide pri" type="submit">${saveTxt}</button>${entregar ? '<button class="btn wide" type="button" data-act="savecamino" style="margin-top:8px">Guardar cambios · sigue en camino</button>' : ''}
   ${!id && kind === 'viaje' ? '<button class="btn wide" type="button" data-act="savemore" style="margin-top:8px">Guardar y registrar otro</button>' : ''}</div>
   ${entregar ? '<button class="btn wide dng" type="button" data-act="cancelped" id="cancelBtn" style="margin-top:8px">Se canceló el pedido</button>' : ''}
   ${id ? '<button class="btn wide dng" type="button" data-act="del" id="delBtn" style="margin-top:8px">Eliminar</button>' : ''}
@@ -1024,6 +1037,7 @@ document.addEventListener('click', async e => {
     case 'vdel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.venc[form.id] }; save('venc', { ...prev, deleted: true }); closeSheet(); toast('Vencimiento eliminado', () => save('venc', { ...prev, deleted: false })); break; }
     case 'wa': sendWA(); break;
     case 'wacam': waCamino(); break;
+    case 'savecamino': saveCamino(); break;
     case 'dsave': saveDeuda(false); break;
     case 'xsave': saveCambio(); break;
     case 'xdel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.cambios[form.id] }; save('cambios', { ...prev, deleted: true }); closeSheet(); toast('Eliminado', () => save('cambios', { ...prev, deleted: false })); break; }
