@@ -371,7 +371,7 @@ function vInicio() {
 
 function caminoCard() {
   const l = enCamino(); if (!l.length) return '';
-  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : 'Sin pedido adelantado'}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
+  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : v.pedPagado ? 'Pedido ya pagado' : 'Sin pedido adelantado'}${v.pagaEnvio === 'negocio' ? ' · envío lo paga el negocio' : ''}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
 }
 function cajaCard(d) {
   const c = caja(d);
@@ -553,13 +553,16 @@ function waSend(L) {
   window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 function sendWA() {
-  const ped = form.kind === 'recoger' ? gv('f_pedido') : pedNow(), env = gv('f_costo');
-  if (!env) { document.getElementById('ferr').textContent = 'Escribe el costo del envío para mandar la cuenta.'; return; }
+  const ped = form.kind === 'recoger' ? gv('f_pedido') : pedNow(), env = gv('f_costo'), negEnv = peNow() === 'negocio', pp = (document.getElementById('f_pedpag') || {}).checked;
+  if (!env && !negEnv && !ped) { document.getElementById('ferr').textContent = 'Escribe el costo del envío para mandar la cuenta.'; return; }
+  const total = ped + (negEnv ? 0 : env);
   const L = [saludo(), 'Soy el repartidor asignado para la entrega de su pedido' + deLugar() + '.', ''];
-  if (ped) L.push('Pedido: ' + $r(ped));
-  if (env) L.push('Envío: ' + $r(env));
-  L.push('*Total a pagar: ' + $r(ped + env) + '*', '', 'Puede pagar en efectivo, transferencia bancaria o tarjeta (con tarjeta se cobra comisión).');
-  const cb = cobro(); if (cb.clabe) L.push('', '*Datos para transferencia:*', (cb.banco ? cb.banco + ' · ' : '') + 'CLABE ' + cb.clabe + (cb.titular ? '\nTitular: ' + cb.titular : ''));
+  if (ped) L.push('Pedido: ' + $r(ped)); else if (pp) L.push('Su pedido ya está pagado ✅');
+  if (negEnv) L.push('Envío: cubierto por el negocio ✅'); else if (env) L.push('Envío: ' + $r(env));
+  if (total > 0) {
+    L.push('*Total a pagar: ' + $r(total) + '*', '', 'Puede pagar en efectivo, transferencia bancaria o tarjeta (con tarjeta se cobra comisión).');
+    const cb = cobro(); if (cb.clabe) L.push('', '*Datos para transferencia:*', (cb.banco ? cb.banco + ' · ' : '') + 'CLABE ' + cb.clabe + (cb.titular ? '\nTitular: ' + cb.titular : ''));
+  } else L.push('', '*No tiene nada que pagar* 🙌');
   L.push('', '¡Gracias por su preferencia!');
   waSend(L);
 }
@@ -756,10 +759,18 @@ function saveCamino() {
   const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio;
   if (document.getElementById('f_costo')) o.costo = gv('f_costo') || null;
   if (document.getElementById('f_tips')) o.tips = gv('f_tips') || null;
+  if (document.querySelector('[data-pe]')) { if (peNow() === 'negocio') o.pagaEnvio = 'negocio'; else delete o.pagaEnvio; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (document.getElementById('f_pedido')) { const p = gv('f_pedido'); if (p > 0) { o.pedido = p; o.pedidoPago = form.ppay || cur.pedidoPago || null; } else { o.pedido = null; o.pedidoPago = null; } }
   if (form.foto) { F.setDoc(docRef('fotos', o.id), { id: o.id, img: form.foto, updatedAt: Date.now() }).catch(() => {}); o.foto = true; }
   save('viajes', o); closeSheet(); toast('Cambios guardados · sigue en camino');
 }
+/* Quién paga el envío y si el pedido ya está pagado (para el mensaje al cliente) */
+function cobroOpts(r) {
+  const neg = r.pagaEnvio === 'negocio';
+  return `<div style="text-align:left;margin-top:12px"><label style="margin-top:0">¿Quién paga el envío?</label><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-pe="cliente" class="${neg ? '' : 'on'}">👤 Cliente</button><button type="button" data-pe="negocio" class="${neg ? 'on' : ''}">🏪 Negocio</button></div>
+  <label class="chk" style="margin-top:8px"><input type="checkbox" id="f_pedpag" ${r.pedPagado ? 'checked' : ''}> El cliente ya pagó su pedido</label></div>`;
+}
+const peNow = () => { const b = document.querySelector('[data-pe].on'); return b ? b.dataset.pe : 'cliente'; };
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div>`;
 function openForm(kind, id) {
@@ -776,14 +787,14 @@ function openForm(kind, id) {
     if (t === 'tel') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" type="tel" inputmode="tel" autocomplete="off" value="${v}" placeholder="10 dígitos">`;
     if (t === 'cli') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" autocapitalize="words" value="${v}" placeholder="Nombre">`;
     if (t === 'dir') return `<div class="chips" id="cliChips" style="margin-top:8px"></div><div id="cliNote">${cliHist(r.tel)}${cliNoteHtml(r.tel)}</div><label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" value="${v}" placeholder="Pega aquí la ubicación que te mandó o escribe la dirección"><div id="lastDir"></div><div id="navBox">${navBtn(r[k])}</div>`;
-    return `<label for="f_${k}">${l}${req ? ' *' : ''}</label><input class="inp" id="f_${k}" type="${t === 'number' ? 'number' : t}" ${t === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${v}">${k === 'costo' && kind === 'recoger' ? amtChips('f_costo') : ''}`;
+    return `<label for="f_${k}">${l}${req ? ' *' : ''}</label><input class="inp" id="f_${k}" type="${t === 'number' ? 'number' : t}" ${t === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${v}">${k === 'costo' && kind === 'recoger' ? amtChips('f_costo') + cobroOpts(r) : ''}`;
   };
   const pairs = { recoger: [['cliente', 'tel']], viaje: [['cliente', 'tel'], ['tips', 'fecha']], gasolina: [['km', 'litros']], mant: [['tipo', 'cantidad'], ['km', 'fecha'], ['proxKm', 'proxFecha']] }[kind] || [];
   const paired = new Set(pairs.flat());
   let body = '';
   const cliOpen = !!(r.cliente || r.tel || r.dir);
   for (const f of F0.f) { if (f[0] === 'cliente') body += `<details class="cli" id="cliSec" ${cliOpen ? 'open' : ''}><summary>👤 Datos del cliente${r.tel ? ' · ' + esc(r.tel) : ' (opcional)'}</summary>`; if (paired.has(f[0])) { const p = pairs.find(p => p[0] === f[0]); if (p) body += `<div class="g2"><div>${fld(F0.f.find(x => x[0] === p[0]))}</div><div>${fld(F0.f.find(x => x[0] === p[1]))}</div></div>`; continue; } body += fld(f); if (f[0] === 'dir') body += '</details>'; }
-  if (kind === 'recoger') body += `<label>¿Cómo pagaste el pedido?</label>${ppaySeg()}<p class="hint">Al entregar, abre el pedido desde “En camino” en Inicio y captura tu viaje y cómo te pagó el cliente.</p>${gpsNote(r, 'recoger', id)}`;
+  if (kind === 'recoger') body += `<div id="ppBox"><label>¿Cómo pagaste el pedido?</label>${ppaySeg()}</div><p class="hint">Al entregar, abre el pedido desde “En camino” en Inicio y captura tu viaje y cómo te pagó el cliente.</p>${gpsNote(r, 'recoger', id)}`;
   if (kind === 'viaje') body += `<details class="mix" id="pedSec" ${hasPed(r) || entregar ? 'open' : ''} style="margin-top:12px"><summary style="font-weight:600;font-size:13px;color:var(--lab);padding:10px 0;cursor:pointer">Pedido pagado por mí ${entregar ? '' : '(opcional)'}</summary>
     <label for="f_pedido">Monto del pedido</label><input class="inp" id="f_pedido" type="number" inputmode="decimal" step="any" placeholder="0" value="${esc(r.pedido ?? '')}">
     <label>Lo pagaste con</label>${ppaySeg()}
@@ -795,7 +806,7 @@ function openForm(kind, id) {
   const saveTxt = entregar ? 'Entregar y guardar' : kind === 'recoger' && !id ? 'Guardar · voy en camino' : id ? 'Guardar cambios' : 'Guardar ' + F0.t.toLowerCase();
   openPanel(`<form id="frm" novalidate><div class="ph"><b>${title}</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
   ${entregar ? `<div class="note" style="margin-bottom:6px"><span style="color:var(--amb)">${ic('bag')}</span><span>${esc(r.lugar || 'Pedido')}${hasPed(r) ? ' · adelantaste ' + $m(r.pedido) + ' en ' + esc((PAGOS[r.pedidoPago] || '').toLowerCase()) : ' · sin pedido adelantado'}</span></div>` : ''}
-  <div class="amtbox"><label for="f_${F0.big[0]}">${F0.big[1]}</label><input id="f_${F0.big[0]}" type="number" inputmode="decimal" step="any" placeholder="$0" value="${esc(r[F0.big[0]] ?? '')}">${kind === 'viaje' ? '<span class="tag t-amb" id="ccTag"></span>' : ''}${kind === 'viaje' ? amtChips('f_costo') : ''}</div>
+  <div class="amtbox"><label for="f_${F0.big[0]}">${F0.big[1]}</label><input id="f_${F0.big[0]}" type="number" inputmode="decimal" step="any" placeholder="$0" value="${esc(r[F0.big[0]] ?? '')}">${kind === 'viaje' ? '<span class="tag t-amb" id="ccTag"></span>' : ''}${kind === 'viaje' ? amtChips('f_costo') + cobroOpts(r) : ''}</div>
   ${body}${payBlock}${kind === 'viaje' ? `<label class="chk" id="tcBox" hidden><input type="checkbox" id="f_tconf" ${r.tconf === false ? '' : (id && r.tconf ? 'checked' : '')}> Ya vi la transferencia en mi banco</label>
   <div id="fotoBox" style="margin-top:12px">${r.foto ? `<button class="btn wide" type="button" data-act="verfoto" style="color:var(--link)">${ic('clip')} Ver comprobante</button>` : ''}<label class="btn wide" style="margin-top:8px;cursor:pointer">${ic('clip')} ${r.foto ? 'Cambiar comprobante' : 'Adjuntar comprobante (foto)'}<input type="file" id="f_foto" accept="image/*" hidden></label><p class="hint" id="fotoHint"></p></div>` : ''}${kind === 'viaje' ? gpsNote(r, entregar ? 'entregar' : 'viaje', id) : ''}
   ${kind === 'viaje' || kind === 'recoger' ? `<div class="cblk"><div class="lbl" style="display:flex;gap:6px;align-items:center;color:#4ade80">${ic('wa')} Avisar al cliente</div><div class="g4"><button type="button" data-act="waesp"><span>⏳</span>Esperando</button><button type="button" data-act="wa"><span>🧾</span>Cuenta</button><button type="button" data-act="wacam"><span>🛵</span>En camino</button><button type="button" data-act="wallegue"><span>📍</span>Ya llegué</button><button type="button" data-act="call"><span>📞</span>Llamar</button></div></div>` : ''}
@@ -823,6 +834,7 @@ function updForm() {
   if (ch) { if (ped > 0) { const d = formTotal() - expNow(); ch.textContent = Math.abs(d) < .01 ? 'Pedido + viaje + propina = ' + $m(expNow()) + ' ✓' : d < 0 ? 'Te pagó ' + $m(-d) + ' de menos: se registra como pérdida.' : 'Te pagó ' + $m(d) + ' de más: se suma como propina.'; ch.style.color = Math.abs(d) < .01 ? 'var(--ok)' : d < 0 ? 'var(--bad)' : 'var(--amb)'; } else ch.textContent = 'Si no adelantaste dinero, deja el monto del pedido vacío.'; }
   const pl = document.getElementById('payLbl'); if (pl && form.kind === 'viaje') pl.textContent = ped > 0 ? '¿Cómo te pagó el cliente? (total)' : 'Método de pago';
   const mb = document.getElementById('mixBox'); if (mb) mb.hidden = form.pay !== 'mixto';
+  const ppb = document.getElementById('ppBox'); if (ppb && form.kind === 'recoger') ppb.hidden = !(gv('f_pedido') > 0);
   const tb = document.getElementById('tcBox'); if (tb) tb.hidden = !(form.pay === 'transferencia' || (form.pay === 'mixto' && mixVals().transferencia > 0));
   const el = document.getElementById('mixSum'); if (el) { const mm = mixVals(), tot = formTotal(), sm = mm.efectivo + mm.transferencia + mm.tarjeta, d = tot - sm, ok = Math.abs(d) < .01; el.textContent = ok ? 'Cuadra: ' + $m(sm) + ' ✓' : (d > 0 ? 'Faltan ' : 'Sobran ') + $m(Math.abs(d)) + ' para llegar a ' + $m(tot); el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
   const ct = document.getElementById('ccTag'), lg = document.getElementById('f_lugar'); if (ct && lg) { const v = norm(lg.value); ct.textContent = v === 'gasto' ? 'Esto es un gasto' : EXC.includes(v) ? 'Sin pago al Call Center' : '+$5 al Call Center'; }
@@ -836,6 +848,7 @@ function collect() {
   for (const [k, , t, req] of F0.f) { const v = document.getElementById('f_' + k).value; if (req && v.trim() === '') return [null, 'Completa los campos marcados con *.']; o[k] = t === 'number' ? (v === '' ? null : num(v)) : v.trim(); }
   if (!o.fecha) return [null, 'Elige la fecha.'];
   { const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio; }
+  if (document.querySelector('[data-pe]')) { if (peNow() === 'negocio') o.pagaEnvio = 'negocio'; else delete o.pagaEnvio; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (form.kind === 'recoger') {
     if (num(o.pedido) > 0 && !form.ppay) return [null, 'Elige cómo pagaste el pedido.'];
     o.pedidoPago = num(o.pedido) > 0 ? form.ppay : null; if (!(num(o.pedido) > 0)) o.pedido = null; o.estado = st(prev) === 'cancelado' ? 'cancelado' : 'camino';
@@ -1023,6 +1036,7 @@ document.addEventListener('click', async e => {
   if (d.theme) { try { localStorage.setItem('cp_theme', d.theme); } catch (x) {} applyTheme(); render(); return; }
   if (d.amt) { const el = document.getElementById(d.for); if (el) { el.value = d.amt; el.dispatchEvent(new Event('input', { bubbles: true })); updForm(); } return; }
   if (d.deuda) { if (S.deudas[d.deuda]) openDeuda(d.deuda); return; }
+  if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); return; }
   if (d.ct) { form.ct = d.ct; document.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === d.ct)); document.getElementById('ctHint').textContent = d.ct === 'et' ? 'Tu efectivo en mano baja y tus transferencias suben.' : 'Tu efectivo en mano sube y tus transferencias bajan.'; return; }
   if (d.xq) { document.getElementById('x_quien').value = d.xq; return; }
   if (d.dt) { form.dt = d.dt; document.querySelectorAll('[data-dt]').forEach(x => x.classList.toggle('on', x.dataset.dt === d.dt)); return; }
