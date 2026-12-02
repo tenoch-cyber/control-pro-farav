@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -458,6 +458,7 @@ function vAcerca() {
   <div class="card mt"><div class="sec"><b>Apariencia</b></div><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-theme="dark" class="${theme() === 'dark' ? 'on' : ''}">🌙 Oscuro</button><button type="button" data-theme="light" class="${theme() === 'light' ? 'on' : ''}">☀️ Claro (sol)</button></div><p class="hint">El modo claro se lee mejor en la calle a pleno sol y tiene letra un poco más grande. El oscuro ahorra batería.</p></div>
   <div class="card mt"><div class="sec"><b>Bloqueo con PIN</b><button type="button" data-act="pinset">${pinOn() ? 'Cambiar' : 'Activar'}</button></div><p class="hint">${pinOn() ? 'Activado: la app pide tu PIN al abrirla y al volver a ella después de 1 minuto.' : 'Pide un PIN de 4 números al abrir la app. Se guarda solo en este teléfono.'}</p></div>
   <div class="card mt"><div class="sec"><b>Respaldo y migración</b></div>
+  <div class="row" style="margin-bottom:10px"><div><b style="font-size:14px">Respaldo automático semanal</b><div class="hint" style="margin:2px 0 0">${autoOn() ? 'Activado: cada 7 días se sube solo a tu Drive al usar la app.' : 'Desactivado: solo respaldas cuando tú lo pidas.'}</div></div><button class="btn${autoOn() ? ' light' : ''}" type="button" data-act="autobk" style="min-height:36px;padding:0 14px;font-size:13px">${autoOn() ? 'Activado' : 'Activar'}</button></div>
   <div style="display:flex;flex-direction:column;gap:8px"><button class="btn pri" type="button" data-act="drivebk">${ic('up')} Respaldar en Google Drive</button>${bm.driveFolderId ? `<a class="btn" href="https://drive.google.com/drive/folders/${encodeURIComponent(bm.driveFolderId)}" target="_blank" rel="noopener">Abrir carpeta en Drive</a>` : ''}<button class="btn" type="button" data-act="xls">${ic('dl')} Descargar Excel</button><button class="btn" type="button" data-act="json">${ic('dl')} Descargar respaldo (.json)</button><button class="btn" type="button" data-act="import">${ic('up')} Importar respaldo</button></div>
   <p class="hint">El respaldo en Drive guarda un .json (para restaurar) y un Excel en la carpeta “Respaldos Control Pro”. La app solo puede ver los archivos que ella crea. Importar acepta el respaldo de la app anterior (archivo .json o el texto de “Copiar respaldo”). Si un registro ya existe, se queda la versión más reciente.</p></div>
   ${installEvt ? `<button class="btn wide mt pri" type="button" data-act="install">Instalar Control Pro</button>` : `<p class="hint mt">Para instalarla: en Chrome toca ⋮ → “Instalar app” o “Agregar a pantalla principal”. En iPhone: Compartir → “Agregar a inicio”.</p>`}
@@ -952,16 +953,28 @@ async function driveFile(tok, folder, name, blob) {
   const fd = new FormData(); fd.append('metadata', meta); fd.append('file', blob);
   return gfetch(tok, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd });
 }
-async function driveUpload(tok) {
-  driveBusy = true; toast('Subiendo respaldo a Google Drive…');
+async function driveUpload(tok, auto) {
+  driveBusy = true; toast(auto ? 'Respaldo automático semanal: subiendo a Drive…' : 'Subiendo respaldo a Google Drive…');
   try {
     const folder = await driveFolder(tok), stamp = today();
     await driveFile(tok, folder, 'ControlPro_respaldo_' + stamp + '.json', jsonBlob());
     let xlsOk = true; try { await driveFile(tok, folder, 'ControlPro_' + stamp + '.xlsx', await buildXLS()); } catch (e) { if (e && e.status) throw e; xlsOk = false; }
     markBk('driveAt', { driveFolderId: folder }); driveBusy = false;
-    toast(xlsOk ? 'Respaldo guardado en Google Drive ✓' : 'Respaldo (.json) guardado en Drive ✓');
-  } catch (e) { driveErr(e); }
+    toast(auto ? 'Respaldo automático guardado en Drive ✓' : xlsOk ? 'Respaldo guardado en Google Drive ✓' : 'Respaldo (.json) guardado en Drive ✓');
+  } catch (e) { if (auto) { driveBusy = false; return; } driveErr(e); }
 }
+/* Respaldo automático semanal: se sube solo si ya pasaron 7 días desde el último respaldo en Drive */
+const autoOn = () => { try { return localStorage.getItem('cp_autobk') !== '0'; } catch (e) { return true; } };
+const autoDue = () => autoOn() && navigator.onLine && !!user && (!num(bkMeta().driveAt) || Date.now() - num(bkMeta().driveAt) >= 7 * 864e5);
+function autoTry() { if (!autoDue() || driveBusy) return; const t = cachedToken(); if (t) driveUpload(t, true); }
+// Si hace falta el permiso de Google, se pide en tu primer toque (una vez al día); puede aparecer una ventanita que se cierra sola
+document.addEventListener('click', e => {
+  if (!autoDue() || driveBusy || cachedToken() || !gisReady() || sheetOpen() || document.getElementById('lockScr')) return;
+  if (e.target.closest('[data-act=drivebk]')) return;
+  let k = ''; try { k = localStorage.getItem('cp_autobk_try'); } catch (x) {}
+  if (k === today()) return; try { localStorage.setItem('cp_autobk_try', today()); } catch (x) {}
+  requestToken().then(t => { keepToken(t); driveUpload(t, true); }).catch(() => {});
+}, true);
 function bkBanner() {
   const at = lastBkAt(), days = at ? Math.floor((Date.now() - at) / 864e5) : null;
   if (days !== null && days < 7) return '';
@@ -1037,6 +1050,7 @@ document.addEventListener('click', async e => {
     case 'vdel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.venc[form.id] }; save('venc', { ...prev, deleted: true }); closeSheet(); toast('Vencimiento eliminado', () => save('venc', { ...prev, deleted: false })); break; }
     case 'wa': sendWA(); break;
     case 'wacam': waCamino(); break;
+    case 'autobk': { try { localStorage.setItem('cp_autobk', autoOn() ? '0' : '1'); } catch (x) {} toast(autoOn() ? 'Respaldo automático activado' : 'Respaldo automático desactivado'); render(); break; }
     case 'savecamino': saveCamino(); break;
     case 'dsave': saveDeuda(false); break;
     case 'xsave': saveCambio(); break;
@@ -1187,6 +1201,7 @@ A.onAuthStateChanged(auth, u => {
   subscribe(); render(); lock();
   if (navigator.onLine) setTimeout(() => loadGIS().catch(() => {}), 1500);
   setTimeout(routePending, 6000);
+  setTimeout(autoTry, 5000);
 });
 
 /* ---------- Funcionar sin internet ---------- */
