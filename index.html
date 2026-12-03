@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -196,7 +196,7 @@ const DATA_COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'd
 const EXC = ['vigs', 'turepa', 'personal', 'gasto'];
 const K3 = ['efectivo', 'transferencia', 'tarjeta'];
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', mixto: 'Mixto' };
-let selBar = null;
+let selBar = null, movQ = '';
 let user = null, S = {}, meta = {}, unsubs = [], tab = 'inicio', dayView = today(), period = 'semana', fPay = 'todos', fAll = false, installEvt = null;
 COLS.forEach(c => { S[c] = {}; meta[c] = { pending: false, cache: true, got: false }; });
 try { tab = localStorage.getItem('cp_tab') || 'inicio'; } catch (e) {}
@@ -360,7 +360,7 @@ function vInicio() {
   <div class="sub"><div><small>Hoy</small><b>${$h(h.real)}</b></div><div><small>Ganancia neta</small><b>${$h(w.neta)}</b></div></div></div>
   ${caminoCard()}
   ${alerts()}
-  ${(() => { const d = new Date(); return d.getDay() === 0 && d.getHours() >= 14 && pend > 0.009 ? `<div class="alert" style="justify-content:space-between"><span style="display:flex;gap:10px;align-items:center">${ic('phone')}<span>Hoy es domingo: toca pagarle al Call Center <b>${$m(pend)}</b></span></span><button class="btn light" type="button" data-new="pagoscc" style="min-height:36px;padding:0 12px;font-size:13px">Abonar</button></div>` : ''; })()}
+  ${(() => { const d = new Date(); return d.getDay() === 0 && d.getHours() >= 14 && pend > 0.009 ? `<div class="alert" style="justify-content:space-between"><span style="display:flex;gap:10px;align-items:center">${ic('phone')}<span>Hoy es domingo: toca pagarle al Call Center <b>${$m(pend)}</b> · <button type="button" data-act="ressem" style="background:none;border:0;padding:0;color:var(--link);font:inherit;text-decoration:underline;cursor:pointer">resumen de la semana</button></span></span><button class="btn light" type="button" data-new="pagoscc" style="min-height:36px;padding:0 12px;font-size:13px">Abonar</button></div>` : ''; })()}
   ${confCard()}
   <div class="qa"><button type="button" data-new="recoger"><span class="b" style="color:var(--amb)">${ic('bag')}</span><span class="l">Recoger</span></button><button type="button" data-new="viaje"><span class="b" style="color:var(--link)">${ic('bike')}</span><span class="l">Viaje</span></button><button type="button" data-new="gasto"><span class="b" style="color:var(--bad)">${ic('out')}</span><span class="l">Gasto</span></button><button type="button" data-new="gasolina"><span class="b">${ic('fuel')}</span><span class="l">Gasolina</span></button></div>
   <div class="card mt ccrow"><div class="row" style="justify-content:flex-start"><span class="ico sq" style="background:var(--ambbg);color:var(--amb)">${ic('phone')}</span><div><div class="lbl">Call Center por pagar</div><b style="font-size:17px;color:var(--amb)">${$m(pend)}</b></div></div><button class="btn light" type="button" data-new="pagoscc">Abonar</button></div>
@@ -398,11 +398,12 @@ function vMovs() {
   const list = movs(m => (fAll || m.r.fecha === dayView) && pf(m));
   const shown = list.slice(0, 300);
   return titleBar('Movimientos') + `<div class="daynav"><button class="ibtn" type="button" data-day="-1" aria-label="Día anterior">${ic('back')}</button><input class="inp" type="date" id="dayIn" value="${dayView}" aria-label="Fecha"><button class="ibtn" type="button" data-day="1" aria-label="Día siguiente" style="transform:scaleX(-1)">${ic('back')}</button></div>
-  <div class="stats mt"><div class="stat"><span class="lbl">Dinero real</span><b class="gin">${$m(s.real)}</b></div><div class="stat"><span class="lbl">Ganancia neta</span><b>${$m(s.neta)}</b></div><div class="stat"><span class="lbl">Pedidos</span><b>${s.p}</b></div><div class="stat"><span class="lbl">Call Center</span><b class="gcc">${$m(s.cc)}</b></div><div class="stat"><span class="lbl">Propinas</span><b>${$m(s.tip)}</b></div><div class="stat"><span class="lbl">Gasolina + gastos</span><b class="gout">${$m(s.gl + s.gas)}</b></div></div>
+  <input class="inp mt" id="movQ" type="search" autocomplete="off" placeholder="🔍 Buscar cliente, teléfono, negocio, nota o monto" value="${esc(movQ)}"><div id="movQres" class="card mt" hidden></div>${movQ ? (setTimeout(() => movSearch(movQ)), '') : ''}
+  <div id="movMain"><div class="stats mt"><div class="stat"><span class="lbl">Dinero real</span><b class="gin">${$m(s.real)}</b></div><div class="stat"><span class="lbl">Ganancia neta</span><b>${$m(s.neta)}</b></div><div class="stat"><span class="lbl">Pedidos</span><b>${s.p}</b></div><div class="stat"><span class="lbl">Call Center</span><b class="gcc">${$m(s.cc)}</b></div><div class="stat"><span class="lbl">Propinas</span><b>${$m(s.tip)}</b></div><div class="stat"><span class="lbl">Gasolina + gastos</span><b class="gout">${$m(s.gl + s.gas)}</b></div></div>
   ${cajaCard(dayView)}
   <div class="card mt"><div class="chips">${[['todos', 'Todos'], ['efectivo', 'Efectivo'], ['transferencia', 'Transf.'], ['tarjeta', 'Tarjeta'], ['mixto', 'Mixto'], ['sin', 'Sin forma']].map(([k, l]) => `<button type="button" data-fp="${k}" class="${fPay === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="seg mt" style="grid-template-columns:1fr 1fr"><button type="button" data-fall="0" class="${fAll ? '' : 'on'}">Este día</button><button type="button" data-fall="1" class="${fAll ? 'on' : ''}">Todas las fechas</button></div>
-  ${shown.length ? groupByDay(shown) : '<div class="empty">Sin movimientos con este filtro.</div>'}${list.length > 300 ? '<p class="hint">Mostrando los 300 más recientes.</p>' : ''}</div>${foot}`;
+  <div id="movList">${shown.length ? groupByDay(shown) : '<div class="empty">Sin movimientos con este filtro.</div>'}${list.length > 300 ? '<p class="hint">Mostrando los 300 más recientes.</p>' : ''}</div></div></div>${foot}`;
 }
 
 function bars() {
@@ -429,7 +430,7 @@ function vReportes() {
   const mt = live('mant').filter(r => r.fecha && inR(r.fecha, a, b)).reduce((x, r) => x + mantTot(r), 0);
   const pg = live('pagoscc').sort((x, y) => String(y.fecha).localeCompare(x.fecha));
   const lbl = period === 'semana' ? fdate(a, { day: 'numeric', month: 'short' }) + ' – hoy' : period === 'mes' ? fdate(a, { month: 'long', year: 'numeric' }) : 'Todo el historial';
-  return titleBar('Reportes') + `<div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['semana', 'Semana'], ['mes', 'Mes'], ['todo', 'Todo']].map(([k, l]) => `<button type="button" data-per="${k}" class="${period === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  return titleBar('Reportes') + `${period === 'semana' ? `<button class="btn wide wa" type="button" data-act="ressem" style="margin-bottom:12px">${ic('wa')} Mandar resumen de la semana</button>` : ''}<div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['semana', 'Semana'], ['mes', 'Mes'], ['todo', 'Todo']].map(([k, l]) => `<button type="button" data-per="${k}" class="${period === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="card mt"><div class="row" style="align-items:flex-end"><div><div class="lbl">Dinero real · ${esc(lbl)}</div><div style="font-size:30px;font-weight:700;letter-spacing:-.02em">${$m(s.real)}</div></div><div style="text-align:right"><div class="lbl">Ganancia neta</div><b>${$m(s.neta)}</b></div></div>${bars()}<p class="hint">${s.p} pedidos · promedio por día ${$m(days.length ? s.real / days.length : 0)}</p></div>
   <div class="card mt"><div class="kv"><span>Ingresos de viajes</span><b class="gin">+${$m(s.ing)}</b></div><div class="kv"><span>Propinas</span><b class="gin">+${$m(s.tip)}</b></div><div class="kv"><span>Gasolina</span><b class="gout">−${$m(s.gl)}</b></div><div class="kv"><span>Gastos</span><b class="gout">−${$m(s.gas)}</b></div>${s.perd ? `<div class="kv"><span>Pérdidas en pedidos</span><b class="gout">−${$m(s.perd)}</b></div>` : ''}<div class="kv tot"><span>Dinero real</span><b>${$m(s.real)}</b></div><div class="kv"><span>Call Center generado</span><b class="gcc">−${$m(s.cc)}</b></div><div class="kv tot"><span>Ganancia neta</span><b>${$m(s.neta)}</b></div></div>
   ${s.ade || porCobrar() ? `<div class="card mt"><div class="sec"><b>Pedidos que adelantaste</b></div><div class="kv"><span>Dinero adelantado en el periodo</span><b>${$m(s.ade)}</b></div><div class="kv"><span>Por cobrar ahora (en camino)</span><b style="color:var(--amb)">${$m(porCobrar())}</b></div><p class="hint">Lo que adelantas en pedidos no es ganancia ni gasto: entra y sale. Solo cuenta como pérdida si el pedido se cancela o el cliente paga de menos.</p></div>` : ''}
@@ -458,6 +459,8 @@ function vAcerca() {
   <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 18px"><img class="brand" src="logo-farav.jpg" alt="Grupo Farav" style="width:150px"><b style="font-size:24px">Control Pro</b><span class="lbl" style="font-size:14px">Versión ${VERSION}</span></div>
   <div class="card"><div class="kv"><span>Desarrollada por</span><b>Grupo Farav</b></div><div class="kv"><span>Propiedad de</span><b>Grupo Farav</b></div><div class="kv"><span>Cuenta</span><b style="max-width:60%;overflow:hidden;text-overflow:ellipsis">${esc(user && user.email)}</b></div><div class="kv"><span>Sincronización</span><b class="${!navigator.onLine || pend ? '' : 'gin'}">${!navigator.onLine ? 'Sin conexión' : pend ? 'Subiendo…' : 'Al día'}</b></div><div class="kv"><span>Último respaldo en Drive</span><b>${fd(bm.driveAt)}</b></div><div class="kv"><span>Última descarga</span><b>${fd(bm.localAt)}</b></div><div class="kv"><span>Registros</span><b>${DATA_COLS.reduce((a, c) => a + live(c).length, 0)}</b></div></div>
   <div class="card mt"><div class="sec"><b>Datos para cobrar</b><button type="button" data-act="cobro">${cobro().clabe ? 'Editar' : 'Agregar'}</button></div>${cobro().clabe ? `<div class="kv"><span>Banco</span><b>${esc(cobro().banco || '—')}</b></div><div class="kv"><span>CLABE</span><b>${esc(cobro().clabe)}</b></div>${cobro().titular ? `<div class="kv"><span>Titular</span><b>${esc(cobro().titular)}</b></div>` : ''}` : '<p class="hint">Agrega tu CLABE y se incluirá en el mensaje de WhatsApp al cliente.</p>'}</div>
+  <div class="card mt"><div class="sec"><b>Tarifa de envío</b><button type="button" data-act="tarifa">Editar</button></div><p class="hint">Mínimo ${$m(tarifa().min)} · ${$m(tarifa().km)} por km · mal clima +${$m(tarifa().clima)}</p></div>
+  <div class="card mt"><div class="sec"><b>Mensajes de WhatsApp</b><button type="button" data-act="msgs">Editar</button></div><p class="hint">Cambia el texto de Esperando, En camino, Ya llegué y la cuenta.</p></div>
   <div class="card mt"><div class="sec"><b>Apariencia</b></div><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-theme="dark" class="${theme() === 'dark' ? 'on' : ''}">🌙 Oscuro</button><button type="button" data-theme="light" class="${theme() === 'light' ? 'on' : ''}">☀️ Claro (sol)</button></div><p class="hint">El modo claro se lee mejor en la calle a pleno sol y tiene letra un poco más grande. El oscuro ahorra batería.</p></div>
   <div class="card mt"><div class="sec"><b>Bloqueo con PIN</b><button type="button" data-act="pinset">${pinOn() ? 'Cambiar' : 'Activar'}</button></div><p class="hint">${pinOn() ? 'Activado: la app pide tu PIN al abrirla y al volver a ella después de 1 minuto.' : 'Pide un PIN de 4 números al abrir la app. Se guarda solo en este teléfono.'}</p></div>
   <div class="card mt"><div class="sec"><b>Respaldo y migración</b></div>
@@ -505,7 +508,7 @@ const lastPay = () => { try { return localStorage.getItem('cp_pay') || 'efectivo
 const lastPPay = () => { try { return localStorage.getItem('cp_ppay') || 'efectivo'; } catch (e) { return 'efectivo'; } };
 function openChooser() {
   openPanel(`<div class="ph"><b>¿Qué quieres registrar?</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  ${[['recoger', 'Recoger pedido', 'bag', 'var(--ambbg)', 'var(--amb)', 'Paso 1: pagaste el pedido y vas en camino'], ['viaje', 'Viaje', 'bike', 'var(--blubg)', 'var(--link)', 'Entregado y cobrado (con o sin pedido adelantado)'], ['gasto', 'Gasto', 'out', 'var(--badbg)', 'var(--bad)', 'Comida, recargas u otros gastos del día'], ['gasolina', 'Gasolina', 'fuel', 'var(--seg)', 'var(--ink)', 'Carga con kilometraje y litros'], ['mant', 'Servicio o refacción', 'wrench', 'var(--seg)', 'var(--ink)', 'Taller, aceite, llantas, etc.'], ['pagoscc', 'Abono al Call Center', 'phone', 'var(--ambbg)', 'var(--amb)', 'Pendiente: ' + $m(ccPend())], ['deuda', 'Me deben / Debo', 'xfer', 'var(--okbg)', 'var(--ok)', 'Dinero que te quedan a deber o que tú debes'], ['cambio', 'Cambio efectivo ↔ transferencia', 'xfer', 'var(--seg)', 'var(--mute)', 'Con un compañero: tú transfieres y te da efectivo, o al revés']].map(([k, l, i, bg, fg, s]) => `<button class="mv" type="button" data-new="${k}"><span class="ico" style="background:${bg};color:${fg}">${ic(i)}</span><span class="tx"><b>${l}</b><small>${esc(s)}</small></span></button>`).join('')}`);
+  ${[['recoger', 'Recoger pedido', 'bag', 'var(--ambbg)', 'var(--amb)', 'Paso 1: pagaste el pedido y vas en camino'], ['viaje', 'Viaje', 'bike', 'var(--blubg)', 'var(--link)', 'Entregado y cobrado (con o sin pedido adelantado)'], ['gasto', 'Gasto', 'out', 'var(--badbg)', 'var(--bad)', 'Comida, recargas u otros gastos del día'], ['gasolina', 'Gasolina', 'fuel', 'var(--seg)', 'var(--ink)', 'Carga con kilometraje y litros'], ['mant', 'Servicio o refacción', 'wrench', 'var(--seg)', 'var(--ink)', 'Taller, aceite, llantas, etc.'], ['pagoscc', 'Abono al Call Center', 'phone', 'var(--ambbg)', 'var(--amb)', 'Pendiente: ' + $m(ccPend())], ['deuda', 'Me deben / Debo', 'xfer', 'var(--okbg)', 'var(--ok)', 'Dinero que te quedan a deber o que tú debes'], ['cambio', 'Cambio efectivo ↔ transferencia', 'xfer', 'var(--seg)', 'var(--mute)', 'Con un compañero: tú transfieres y te da efectivo, o al revés'], ['cotiza', 'Cotizar envío', 'nav', 'var(--blubg)', 'var(--link)', 'Calcula el precio por distancia con tu tarifa']].map(([k, l, i, bg, fg, s]) => `<button class="mv" type="button" data-new="${k}"><span class="ico" style="background:${bg};color:${fg}">${ic(i)}</span><span class="tx"><b>${l}</b><small>${esc(s)}</small></span></button>`).join('')}`);
 }
 function openPanel(html) { document.getElementById('panel').innerHTML = html; document.getElementById('sheet').classList.add('open'); renderLock = true; }
 function closeSheet() { document.getElementById('sheet').classList.remove('open'); renderLock = false; form = null; render(); }
@@ -559,19 +562,19 @@ function sendWA() {
   const ped = form.kind === 'recoger' ? gv('f_pedido') : pedNow(), env = gv('f_costo'), negEnv = peNow() === 'negocio', pp = (document.getElementById('f_pedpag') || {}).checked;
   if (!env && !negEnv && !ped) { document.getElementById('ferr').textContent = 'Escribe el costo del envío para mandar la cuenta.'; return; }
   const total = ped + (negEnv ? 0 : env);
-  const L = [saludo(), 'Soy el repartidor asignado para la entrega de su pedido' + deLugar() + '.', ''];
+  const L = [fillMsg(msgT('cta')), ''];
   if (ped) L.push('Pedido: ' + $r(ped)); else if (pp) L.push('Su pedido ya está pagado ✅');
   if (negEnv) L.push('Envío: cubierto por el negocio ✅'); else if (env) L.push('Envío: ' + $r(env));
   if (total > 0) {
-    L.push('*Total a pagar: ' + $r(total) + '*', '', 'Puede pagar en efectivo, transferencia bancaria o tarjeta (con tarjeta se cobra comisión).');
+    L.push('*Total a pagar: ' + $r(total) + '*', '', fillMsg(msgT('pag')));
     const cb = cobro(); if (cb.clabe) L.push('', '*Datos para transferencia:*', (cb.banco ? cb.banco + ' · ' : '') + 'CLABE ' + cb.clabe + (cb.titular ? '\nTitular: ' + cb.titular : ''));
   } else L.push('', '*No tiene nada que pagar* 🙌');
-  L.push('', '¡Gracias por su preferencia!');
+  L.push('', fillMsg(msgT('fin')));
   waSend(L);
 }
-const waEspera = () => waSend([saludo(), 'Soy el repartidor asignado para la entrega de su pedido' + deLugar() + '.', 'Ya estoy en el negocio esperando que me lo entreguen ⏳; en cuanto lo tenga salgo para allá 🛵.']);
-const waCamino = () => waSend([saludo(), 'Ya recogí su pedido' + deLugar() + ' y voy en camino 🛵. Llego en unos minutos.', '', '¿Me podría compartir alguna referencia de su domicilio? (color de la fachada, portón, un negocio cercano…) Así la entrega será más fácil y rápida 😎']);
-const waLlegue = () => waSend(['Hola' + (fv('f_cliente') ? ', ' + fv('f_cliente').split(/\s+/)[0] : '') + ' 👋', 'Ya llegué con su pedido' + deLugar() + ', estoy afuera. 📍']);
+const waEspera = () => waSend([fillMsg(msgT('esp'))]);
+const waCamino = () => waSend([fillMsg(msgT('cam'))]);
+const waLlegue = () => waSend([fillMsg(msgT('lle'))]);
 /* Clientes guardados (de viajes anteriores con teléfono) */
 function clientes() {
   const m = {};
@@ -789,6 +792,93 @@ function syncFiado(o) {
     save('deudas', { ...(cur || {}), id: did, tipo: 'debo', quien: o.negocio || o.lugar || 'Negocio', monto: num(o.pedido), fecha: o.fecha, nota: 'Pedido fiado' + (o.cliente ? ' · ' + o.cliente : ''), fromViaje: o.id, pagado: false, deleted: false });
   } else if (cur && !cur.pagado && !cur.deleted) save('deudas', { ...cur, deleted: true });
 }
+/* Buscador de movimientos (todas las fechas) */
+function movSearch(q) {
+  const f = fold(q).trim(), box = document.getElementById('movQres'), lst = document.getElementById('movMain'); if (!box) return;
+  if (!f) { box.innerHTML = ''; box.hidden = true; if (lst) lst.style.display = ''; return; }
+  box.hidden = false;
+  const dig = f.replace(/[^0-9.]/g, '');
+  const hit = m => { const r = m.r; const t = fold([m.t, m.s, r.lugar, r.negocio, r.cliente, r.tel, r.dir, r.nota, r.servicio, r.producto, r.proveedor, r.quien].filter(Boolean).join(' ')); if (t.includes(f)) return true; if (dig.length >= 2) { if (String(r.tel || '').replace(/\D/g, '').includes(dig)) return true; for (const k of ['costo', 'pedido', 'importe', 'monto', 'precio', 'cobrado']) if (r[k] != null && String(num(r[k])) === dig) return true; } return false; };
+  const res = movs(hit).slice(0, 80);
+  if (lst) lst.style.display = 'none';
+  box.innerHTML = res.length ? `<p class="hint" style="margin:0 0 6px">${res.length}${res.length === 80 ? '+' : ''} resultado${res.length === 1 ? '' : 's'} en todas las fechas</p>${groupByDay(res)}` : '<div class="empty">No encontré nada con eso.</div>';
+}
+/* Mensajes editables de WhatsApp */
+const MSG_DEF = {
+  esp: '{saludo}\nSoy el repartidor asignado para la entrega de {pedido}.\nYa estoy en el negocio esperando que me lo entreguen ⏳; en cuanto lo tenga salgo para allá 🛵.',
+  cam: '{saludo}\nYa recogí {pedido} y voy en camino 🛵. Llego en unos minutos.\n\n¿Me podría compartir alguna referencia de su domicilio? (color de la fachada, portón, un negocio cercano…) Así la entrega será más fácil y rápida 😎',
+  lle: '{hola}\nYa llegué con {pedido}, estoy afuera. 📍',
+  cta: '{saludo}\nSoy el repartidor asignado para la entrega de {pedido}.',
+  pag: 'Puede pagar en efectivo, transferencia bancaria o tarjeta (con tarjeta se cobra comisión).',
+  fin: '¡Gracias por su preferencia!'
+};
+const MSG_LBL = { esp: '⏳ Esperando', cam: '🛵 En camino', lle: '📍 Ya llegué', cta: '🧾 Cuenta · inicio', pag: '🧾 Cuenta · formas de pago', fin: '🧾 Cuenta · despedida' };
+const msgT = k => { const m = S.meta.msgs && S.meta.msgs.t; return (m && typeof m[k] === 'string' && m[k].trim()) ? m[k] : MSG_DEF[k]; };
+function fillMsg(t) {
+  const hr = new Date().getHours(), s = hr < 12 ? 'buen día' : hr < 19 ? 'buenas tardes' : 'buenas noches', n = fv('f_cliente').split(/\s+/)[0];
+  const l = fv('f_lugar'), ng = fv('f_negocio'), nom = ng && isExcL(l) ? ng : l && !EXC.includes(norm(l)) ? l : '';
+  return t.replace(/\{saludo\}/g, 'Hola' + (n ? ', ' + n : '') + ', ' + s + ' 👋').replace(/\{hola\}/g, 'Hola' + (n ? ', ' + n : '') + ' 👋').replace(/\{nombre\}/g, n || '').replace(/\{negocio\}/g, nom).replace(/\{pedido\}/g, nom ? 'su pedido de *' + nom + '*' : 'su pedido');
+}
+function openMsgs() {
+  form = { kind: 'msgs' };
+  openPanel(`<form id="mfrm" novalidate><div class="ph"><b>Mensajes de WhatsApp</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
+  <p class="hint">Puedes usar: <b>{saludo}</b> = "Hola, Laura, buenas tardes 👋" · <b>{hola}</b> = "Hola, Laura 👋" · <b>{pedido}</b> = "su pedido de *Pollos*" · <b>{negocio}</b> · <b>{nombre}</b>. Los montos de la cuenta y tus datos de transferencia se agregan solos.</p>
+  ${Object.keys(MSG_DEF).map(k => `<label for="mg_${k}">${MSG_LBL[k]}</label><textarea class="inp" id="mg_${k}" rows="${k === 'pag' || k === 'fin' ? 2 : 4}" style="min-height:auto">${esc(msgT(k))}</textarea>`).join('')}
+  <div class="savebar"><button class="btn wide pri" type="button" data-act="msave">Guardar mensajes</button><button class="btn wide" type="button" data-act="mreset" style="margin-top:8px">Restaurar los mensajes originales</button></div></form>`);
+}
+/* Tarifa de envío y cotizador */
+const tarifa = () => ({ min: 40, km: 10, clima: 10, ...((S.meta.tarifa) || {}) });
+const climaHoy = () => { try { return localStorage.getItem('cp_clima') === today(); } catch (e) { return false; } };
+const precioEnvio = (km, mal) => { const t = tarifa(), k = Math.ceil(Math.max(0, km) - 0.05); return Math.max(num(t.min), k * num(t.km)) + (mal ? num(t.clima) : 0); };
+const parseLL = d => { const c = coordsOf(d); if (!c) return null; const [a, b] = c.split(',').map(Number); return { lat: a, lng: b }; };
+let cotFrom = false, cotQP = 0;
+function openCotizar(fromForm) {
+  const dest = fromForm ? fv('f_dir') : ''; cotFrom = fromForm; cotQP = 0;
+  if (!fromForm) form = { kind: 'cotiza' };
+  const t = tarifa();
+  const html = (`<div class="ph"><b>📏 Cotizar envío</b><button class="ibtn" type="button" data-act="${fromForm ? 'cotback' : 'close'}" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
+  <p class="hint">Tarifa: mínimo ${$m(t.min)} · ${$m(t.km)} por km (km redondeados hacia arriba) · mal clima +${$m(t.clima)}. Se cambia en ⚙️ → Tarifa de envío.</p>
+  <label for="q_o">Desde (negocio)</label><input class="inp" id="q_o" placeholder="Coordenadas o link con coordenadas"><button class="btn wide" type="button" data-act="qaqui" style="margin-top:8px">📍 Estoy aquí (usar mi ubicación)</button>
+  <label for="q_d">Hasta (cliente)</label><input class="inp" id="q_d" value="${esc(dest)}" placeholder="Pega la ubicación que te mandó el cliente">
+  <label class="chk" style="margin-top:12px"><input type="checkbox" id="q_cl" ${climaHoy() ? 'checked' : ''}> 🌧️ Mal clima hoy (norte, lluvia…) +${$m(t.clima)}</label>
+  <button class="btn wide pri" type="button" data-act="qcalc" style="margin-top:12px">Calcular</button>
+  <div id="qres"></div>`);
+  if (fromForm) { const o = document.createElement('div'); o.className = 'sheet open'; o.id = 'cotSheet'; o.style.zIndex = 45; o.innerHTML = `<div class="panel">${html}</div>`; document.body.appendChild(o); } else openPanel(html);
+}
+async function cotizar() {
+  const o = parseLL(fv('q_o')), d = parseLL(fv('q_d')), box = document.getElementById('qres'), mal = document.getElementById('q_cl').checked;
+  try { localStorage.setItem('cp_clima', mal ? today() : ''); } catch (e) {}
+  if (!o || !d) { box.innerHTML = '<p class="hint" style="color:var(--bad)">Necesito las dos ubicaciones con coordenadas (ej. 19.1914, -96.1353). Usa "Estoy aquí" para el negocio y pega la ubicación del cliente.</p>'; return; }
+  box.innerHTML = '<p class="hint">Calculando ruta…</p>';
+  let km = null, tipo = 'ruta';
+  try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000); const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${d.lng},${d.lat}?overview=false`, { signal: ac.signal }); clearTimeout(tm); const j = await r.json(); if (j && j.code === 'Ok' && j.routes[0]) km = j.routes[0].distance / 1000; } catch (e) {}
+  if (km == null) { km = recta(o, d) * 1.3; tipo = 'aprox'; }
+  const t = tarifa(), k = Math.ceil(km - 0.05), base = Math.max(num(t.min), k * num(t.km)), tot = base + (mal ? num(t.clima) : 0);
+  cotQP = tot;
+  box.innerHTML = `<div class="bdet" style="margin-top:14px"><div class="lbl">${tipo === 'ruta' ? 'Distancia por calles' : 'Distancia aproximada (sin internet)'}</div><b style="font-size:20px">${kmTxt(km)}</b>
+  <div class="kv"><span>${k} km × ${$m(t.km)}${k * num(t.km) < num(t.min) ? ' (aplica mínimo)' : ''}</span><b>${$m(base)}</b></div>${mal ? `<div class="kv"><span>🌧️ Mal clima</span><b>+${$m(t.clima)}</b></div>` : ''}
+  <div class="kv tot"><span>Costo del envío</span><b style="font-size:20px">${$m(tot)}</b></div>${cotFrom ? `<button class="btn wide pri" type="button" data-act="quse" style="margin-top:10px">Usar ${$m(tot)} en este pedido</button>` : ''}</div>`;
+}
+function openTarifa() {
+  const t = tarifa(); form = { kind: 'tarifa' };
+  openPanel(`<form id="tfrm" novalidate><div class="ph"><b>Tarifa de envío</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
+  <div class="g3"><div><label for="t_min">Mínimo</label><input class="inp" id="t_min" type="number" inputmode="decimal" value="${esc(t.min)}"></div><div><label for="t_km">Por km</label><input class="inp" id="t_km" type="number" inputmode="decimal" value="${esc(t.km)}"></div><div><label for="t_cl">Mal clima</label><input class="inp" id="t_cl" type="number" inputmode="decimal" value="${esc(t.clima)}"></div></div>
+  <p class="hint">Ejemplo: 3.2 km → 4 km × ${$m(t.km)} = ${$m(4 * num(t.km))}; si sale menos del mínimo se cobra ${$m(t.min)}. Con mal clima se suman ${$m(t.clima)}.</p>
+  <div class="savebar"><button class="btn wide pri" type="button" data-act="tsave">Guardar tarifa</button></div></form>`);
+}
+/* Resumen de la semana */
+function resumenSemana() {
+  const a = weekStart(), s = sumRange(a, today()), pa = (() => { const d = new Date(a + 'T12:00'); d.setDate(d.getDate() - 7); return iso(d); })(), pb = (() => { const d = new Date(a + 'T12:00'); d.setDate(d.getDate() - 1); return iso(d); })(), sp = sumRange(pa, pb);
+  const neta = s.real - s.cc, netp = sp.real - sp.cc, dif = netp ? Math.round((neta - netp) / Math.abs(netp) * 100) : null;
+  const mv = s.rows.filter(v => done(v) && !isG(v) && num(v.km) > 0), km = mv.reduce((x, v) => x + num(v.km), 0);
+  const L = ['*Resumen de la semana · ' + fdate(a, { day: 'numeric', month: 'short' }) + ' – ' + fdate(today(), { day: 'numeric', month: 'short' }) + '*', '', 'Pedidos: ' + s.p, 'Viajes: ' + $r(s.ing), 'Propinas: ' + $r(s.tip)];
+  if (s.gl) L.push('Gasolina: −' + $r(s.gl)); if (s.gas) L.push('Gastos: −' + $r(s.gas)); if (s.perd) L.push('Pérdidas: −' + $r(s.perd));
+  L.push('*Dinero real: ' + $r(s.real) + '*', 'Call Center: −' + $r(s.cc) + ' (pendiente ' + $r(ccPend()) + ')', '*Ganancia neta: ' + $r(neta) + '*');
+  if (km) L.push('Km con GPS: ' + kmTxt(km));
+  if (dif !== null) L.push('', (dif >= 0 ? '📈 ' : '📉 ') + Math.abs(dif) + '% ' + (dif >= 0 ? 'más' : 'menos') + ' que la semana pasada (' + $r(netp) + ')');
+  L.push('', '— Control Pro · Grupo Farav');
+  window.open('https://wa.me/?text=' + encodeURIComponent(L.join('\n')), '_blank');
+}
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(4,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}<button type="button" class="pi" data-ppay="fiado"><span style="font-size:17px;line-height:1">🕒</span>Fiado</button></div><p class="hint" id="fiadoHint" hidden>El negocio te fía el pedido: no sale de tu dinero ahora. Se anota en "Debo" y lo pagas cuando le liquides al negocio.</p>`;
 function openForm(kind, id) {
@@ -805,7 +895,7 @@ function openForm(kind, id) {
     if (t === 'tel') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" type="tel" inputmode="tel" autocomplete="off" value="${v}" placeholder="10 dígitos">`;
     if (t === 'cli') return `<label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" autocapitalize="words" value="${v}" placeholder="Nombre">`;
     if (t === 'dir') return `<div class="chips" id="cliChips" style="margin-top:8px"></div><div id="cliNote">${cliHist(r.tel)}${cliNoteHtml(r.tel)}</div><label for="f_${k}">${l}</label><input class="inp" id="f_${k}" autocomplete="off" value="${v}" placeholder="Pega aquí la ubicación que te mandó o escribe la dirección"><div id="lastDir"></div><div id="navBox">${navBtn(r[k])}</div>`;
-    return `<label for="f_${k}">${l}${req ? ' *' : ''}</label><input class="inp" id="f_${k}" type="${t === 'number' ? 'number' : t}" ${t === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${v}">${k === 'costo' && kind === 'recoger' ? amtChips('f_costo') + cobroOpts(r) : ''}`;
+    return `<label for="f_${k}">${l}${req ? ' *' : ''}</label><input class="inp" id="f_${k}" type="${t === 'number' ? 'number' : t}" ${t === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${v}">${k === 'costo' && kind === 'recoger' ? amtChips('f_costo') + '<button class="btn wide" type="button" data-act="cotizar" style="margin-top:8px">📏 Cotizar envío por distancia</button>' + cobroOpts(r) : ''}`;
   };
   const pairs = { recoger: [['cliente', 'tel']], viaje: [['cliente', 'tel'], ['tips', 'fecha']], gasolina: [['km', 'litros']], mant: [['tipo', 'cantidad'], ['km', 'fecha'], ['proxKm', 'proxFecha']] }[kind] || [];
   const paired = new Set(pairs.flat());
@@ -824,7 +914,7 @@ function openForm(kind, id) {
   const saveTxt = entregar ? 'Entregar y guardar' : kind === 'recoger' && !id ? 'Guardar · voy en camino' : id ? 'Guardar cambios' : 'Guardar ' + F0.t.toLowerCase();
   openPanel(`<form id="frm" novalidate><div class="ph"><b>${title}</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
   ${entregar ? `<div class="note" style="margin-bottom:6px"><span style="color:var(--amb)">${ic('bag')}</span><span>${esc(r.lugar || 'Pedido')}${hasPed(r) ? (r.pedidoPago === 'fiado' ? ' · pedido fiado de ' + $m(r.pedido) + ' (lo debes al negocio)' : ' · adelantaste ' + $m(r.pedido) + ' en ' + esc((PAGOS[r.pedidoPago] || '').toLowerCase())) : ' · sin pedido adelantado'}</span></div>` : ''}
-  <div class="amtbox"><label for="f_${F0.big[0]}">${F0.big[1]}</label><input id="f_${F0.big[0]}" type="number" inputmode="decimal" step="any" placeholder="$0" value="${esc(r[F0.big[0]] ?? '')}">${kind === 'viaje' ? '<span class="tag t-amb" id="ccTag"></span>' : ''}${kind === 'viaje' ? amtChips('f_costo') + cobroOpts(r) : ''}</div>
+  <div class="amtbox"><label for="f_${F0.big[0]}">${F0.big[1]}</label><input id="f_${F0.big[0]}" type="number" inputmode="decimal" step="any" placeholder="$0" value="${esc(r[F0.big[0]] ?? '')}">${kind === 'viaje' ? '<span class="tag t-amb" id="ccTag"></span>' : ''}${kind === 'viaje' ? amtChips('f_costo') + '<button class="btn" type="button" data-act="cotizar" style="margin-top:8px;min-height:36px;font-size:13px">📏 Cotizar por distancia</button>' + cobroOpts(r) : ''}</div>
   ${body}${payBlock}${kind === 'viaje' ? `<label class="chk" id="tcBox" hidden><input type="checkbox" id="f_tconf" ${r.tconf === false ? '' : (id && r.tconf ? 'checked' : '')}> Ya vi la transferencia en mi banco</label>
   <div id="fotoBox" style="margin-top:12px">${r.foto ? `<button class="btn wide" type="button" data-act="verfoto" style="color:var(--link)">${ic('clip')} Ver comprobante</button>` : ''}<label class="btn wide" style="margin-top:8px;cursor:pointer">${ic('clip')} ${r.foto ? 'Cambiar comprobante' : 'Adjuntar comprobante (foto)'}<input type="file" id="f_foto" accept="image/*" hidden></label><p class="hint" id="fotoHint"></p></div>` : ''}${kind === 'viaje' ? gpsNote(r, entregar ? 'entregar' : 'viaje', id) : ''}
   ${kind === 'viaje' || kind === 'recoger' ? `<div class="cblk"><div class="lbl" style="display:flex;gap:6px;align-items:center;color:#4ade80">${ic('wa')} Avisar al cliente</div><div class="g4"><button type="button" data-act="waesp"><span>⏳</span>Esperando</button><button type="button" data-act="wa"><span>🧾</span>Cuenta</button><button type="button" data-act="wacam"><span>🛵</span>En camino</button><button type="button" data-act="wallegue"><span>📍</span>Ya llegué</button><button type="button" data-act="call"><span>📞</span>Llamar</button></div></div>` : ''}
@@ -1045,7 +1135,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button,[data-go],[data-bar]'); if (!b) return;
   const d = b.dataset;
   if (d.go) { tab = d.go; try { localStorage.setItem('cp_tab', tab); } catch (x) {} closeIfOpen(); render(); scrollTo(0, 0); return; }
-  if (d.new) { if (d.new === 'deuda') openDeuda(); else if (d.new === 'cambio') openCambio(); else openForm(d.new); return; }
+  if (d.new) { if (d.new === 'deuda') openDeuda(); else if (d.new === 'cambio') openCambio(); else if (d.new === 'cotiza') openCotizar(false); else openForm(d.new); return; }
   if (d.edit) { const i = d.edit.indexOf('/'), c = d.edit.slice(0, i), id = d.edit.slice(i + 1); if (c === 'cambios') { if (S.cambios[id]) openCambio(id); return; } if (S[c][id]) openForm(kindOf(c, S[c][id]), id); return; }
   if (d.entregar) { if (S.viajes[d.entregar]) openForm('viaje', d.entregar); return; }
   if (d.ppay) { form.ppay = d.ppay; try { localStorage.setItem('cp_ppay', d.ppay); } catch (x) {} updForm(); return; }
@@ -1088,6 +1178,16 @@ document.addEventListener('click', async e => {
     case 'wa': sendWA(); break;
     case 'waesp': waEspera(); break;
     case 'wacam': waCamino(); break;
+    case 'ressem': resumenSemana(); break;
+    case 'msgs': openMsgs(); break;
+    case 'msave': { const t = {}; Object.keys(MSG_DEF).forEach(k => { const v = document.getElementById('mg_' + k).value; if (v.trim() && v !== MSG_DEF[k]) t[k] = v; }); save('meta', { id: 'msgs', t }); closeSheet(); toast('Mensajes guardados'); break; }
+    case 'mreset': save('meta', { id: 'msgs', t: {} }); closeSheet(); toast('Mensajes originales restaurados'); break;
+    case 'tarifa': openTarifa(); break;
+    case 'tsave': { const mn = num(document.getElementById('t_min').value), km = num(document.getElementById('t_km').value), cl = num(document.getElementById('t_cl').value); save('meta', { id: 'tarifa', min: mn, km, clima: cl }); closeSheet(); toast('Tarifa guardada'); break; }
+    case 'cotizar': openCotizar(true); break;
+    case 'qaqui': { b.textContent = 'Buscando tu ubicación…'; getPos().then(p => { b.textContent = '📍 Estoy aquí (usar mi ubicación)'; if (p) document.getElementById('q_o').value = p.lat + ', ' + p.lng; else toast('No se pudo tomar tu ubicación'); }); break; }
+    case 'qcalc': cotizar(); break;
+    case 'quse': case 'cotback': { const cs = document.getElementById('cotSheet'); if (cs) cs.remove(); if (d.act === 'quse') { const el = document.getElementById('f_costo'); el.value = cotQP; el.dispatchEvent(new Event('input', { bubbles: true })); updForm(); toast('Costo del envío: ' + $m(cotQP)); } break; }
     case 'autobk': { try { localStorage.setItem('cp_autobk', autoOn() ? '0' : '1'); } catch (x) {} toast(autoOn() ? 'Respaldo automático activado' : 'Respaldo automático desactivado'); render(); break; }
     case 'savecamino': saveCamino(); break;
     case 'dsave': saveDeuda(false); break;
@@ -1124,7 +1224,7 @@ function closeIfOpen() { if (document.getElementById('sheet').classList.contains
 document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('change', e => { if (e.target.id === 'f_foto') fotoPick(e.target.files && e.target.files[0]); });
 document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
-document.addEventListener('input', e => { if (!form) return; if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
+document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'dayIn' && e.target.value) { dayView = e.target.value; render(); }
   if (e.target.id === 'fondoIn') { const dd = e.target.dataset.d, v = e.target.value === '' ? 0 : num(e.target.value); if (v === fondoOf(dd)) return; save('fondos', { ...(S.fondos[dd] || {}), id: dd, fecha: dd, monto: v }); toast('Fondo fijo guardado'); }
