@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -280,11 +280,13 @@ const fondoOf = d => { const f = S.fondos[d]; return f && !f.deleted ? num(f.mon
 function caja(d) {
   const z = () => ({ efectivo: 0, transferencia: 0, tarjeta: 0 });
   const r = { fondo: fondoOf(d), inn: z(), gst: z(), gas: z(), ccp: z(), ped: z(), sin: 0 };
-  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); }
+  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else if (v.pedidoPago !== 'fiado') r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); }
   for (const c of ['gasolina', 'mant', 'pagoscc']) for (const g of live(c).filter(g => g.fecha === d)) { const s = split(c, g); if (!s) { r.sin++; continue; } K3.forEach(k => (c === 'gasolina' ? r.gas : c === 'pagoscc' ? r.ccp : r.gst)[k] += s[k]); }
   r.cam = live('cambios').filter(x => x.fecha === d).reduce((a, x) => a + (x.tipo === 'et' ? -num(x.monto) : num(x.monto)), 0);
-  r.mano = r.fondo + r.inn.efectivo - r.gst.efectivo - r.gas.efectivo - r.ccp.efectivo - r.ped.efectivo + r.cam;
-  r.dig = k => r.inn[k] - r.gst[k] - r.gas[k] - r.ccp[k] - r.ped[k] - (k === 'transferencia' ? r.cam : 0);
+  r.dout = z(); r.din = z();
+  for (const x of live('deudas').filter(x => x.pagado && x.pagadoFecha === d && K3.includes(x.pagoMetodo))) (x.tipo === 'debo' ? r.dout : r.din)[x.pagoMetodo] += num(x.monto);
+  r.mano = r.fondo + r.inn.efectivo - r.gst.efectivo - r.gas.efectivo - r.ccp.efectivo - r.ped.efectivo + r.cam - r.dout.efectivo + r.din.efectivo;
+  r.dig = k => r.inn[k] - r.gst[k] - r.gas[k] - r.ccp[k] - r.ped[k] - (k === 'transferencia' ? r.cam : 0) - r.dout[k] + r.din[k];
   return r;
 }
 function gasRows() { const r = live('gasolina').sort((a, b) => num(a.km) - num(b.km) || String(a.fecha).localeCompare(b.fecha)); return r.map((g, i) => { const kmr = i ? num(g.km) - num(r[i - 1].km) : null; return { ...g, kmr, rend: kmr && num(g.litros) ? kmr / num(g.litros) : null, cpk: kmr ? num(g.importe) / kmr : null }; }); }
@@ -371,7 +373,7 @@ function vInicio() {
 
 function caminoCard() {
   const l = enCamino(); if (!l.length) return '';
-  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : v.pedPagado ? 'Pedido ya pagado' : 'Sin pedido adelantado'}${v.pagaEnvio === 'negocio' ? ' · envío lo paga el negocio' : ''}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
+  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) && v.pedidoPago === 'fiado' ? 'Pedido fiado ' + $m(v.pedido) + ' · se lo pagas al negocio' : hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : v.pedPagado ? 'Pedido ya pagado' : 'Sin pedido adelantado'}${v.pagaEnvio === 'negocio' ? ' · envío lo paga el negocio' : ''}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
 }
 function cajaCard(d) {
   const c = caja(d);
@@ -383,6 +385,7 @@ function cajaCard(d) {
   <div class="kv"><span>− Gasolina en efectivo</span><b class="gout">${$m(c.gas.efectivo)}</b></div>
   ${c.ccp.efectivo ? `<div class="kv"><span>− Abono al Call Center</span><b class="gcc">${$m(c.ccp.efectivo)}</b></div>` : ''}
   ${c.cam ? `<div class="kv"><span>↔ Cambios con compañeros</span><b>${c.cam > 0 ? '+' : ''}${$m(c.cam)}</b></div>` : ''}
+  ${c.dout.efectivo ? `<div class="kv"><span>− Pagos de lo que debías</span><b class="gout">${$m(c.dout.efectivo)}</b></div>` : ''}${c.din.efectivo ? `<div class="kv"><span>+ Cobros de lo que te debían</span><b class="gin">${$m(c.din.efectivo)}</b></div>` : ''}
   <div class="kv tot"><span>Efectivo en mano</span><b>${$m(c.mano)}</b></div>
   <div class="kv"><span>Neto en transferencias</span><b>${$m(c.dig('transferencia'))}</b></div>
   <div class="kv"><span>Neto en tarjeta</span><b>${$m(c.dig('tarjeta'))}</b></div>
@@ -712,15 +715,15 @@ function openDeuda(id) {
   <label for="d_quien">¿Quién? *</label><input class="inp" id="d_quien" value="${esc(r.quien)}" placeholder="Cliente, compañero…" autocapitalize="words">
   <div class="g2"><div><label for="d_monto">Monto *</label><input class="inp" id="d_monto" type="number" inputmode="decimal" step="any" value="${esc(r.monto)}"></div><div><label for="d_fecha">Fecha</label><input class="inp" id="d_fecha" type="date" value="${esc(r.fecha)}"></div></div>
   <label for="d_nota">Nota (opcional)</label><input class="inp" id="d_nota" value="${esc(r.nota || '')}" placeholder="Ej. le faltaron $50 del pedido">
-  <p class="hint">Sale en Inicio hasta que lo marques como pagado. No cambia tu ganancia ni el corte de caja.</p><p class="hint" id="derr" style="color:var(--bad)"></p>
+  <p class="hint">Sale en Inicio hasta que lo marques como pagado. No cambia tu ganancia. Al pagarlo eliges cómo, y se refleja en el corte de caja de ese día.</p><p class="hint" id="derr" style="color:var(--bad)"></p>
   <button class="btn wide pri" type="button" data-act="dsave" style="margin-top:14px">Guardar</button>
-  ${id ? `<button class="btn wide" type="button" data-act="dpaid" style="margin-top:8px;color:var(--ok)">${ic('check')} Ya se pagó</button><button class="btn wide dng" type="button" data-act="ddel" style="margin-top:8px">Eliminar</button>` : ''}</form>`);
+  ${id && !r.pagado ? `<div class="card" style="margin-top:14px;padding:12px"><b style="font-size:14px">${r.tipo === 'debo' ? 'Pagar ahora' : 'Me pagaron'}</b><div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:8px">${K3.map(k => `<button type="button" class="pi" data-dpm="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div><button class="btn wide" type="button" data-act="dpaid" style="margin-top:8px;color:var(--ok)">${ic('check')} ${r.tipo === 'debo' ? 'Ya lo pagué' : 'Ya me pagaron'}</button></div>` : ''}${id ? '<button class="btn wide dng" type="button" data-act="ddel" style="margin-top:8px">Eliminar</button>' : ''}</form>`);
 }
 function saveDeuda(paid) {
   const quien = document.getElementById('d_quien').value.trim(), monto = num(document.getElementById('d_monto').value), fecha = document.getElementById('d_fecha').value || today(), nota = document.getElementById('d_nota').value.trim();
   if (!quien || !(monto > 0)) { document.getElementById('derr').textContent = 'Escribe quién y el monto.'; return; }
   const prev = form.id ? S.deudas[form.id] : { id: newId('dd') };
-  save('deudas', { ...prev, tipo: form.dt, quien, monto, fecha, nota, pagado: paid ? true : !!(form.id && prev.pagado) }); closeSheet(); toast(paid ? 'Marcado como pagado ✓' : 'Guardado');
+  save('deudas', { ...prev, tipo: form.dt, quien, monto, fecha, nota, pagado: paid ? true : !!(form.id && prev.pagado), ...(paid ? { pagoMetodo: form.dpm, pagadoFecha: today() } : {}) }); closeSheet(); toast(paid ? 'Marcado como pagado ✓' : 'Guardado');
 }
 /* Cambio efectivo <-> transferencia con compañeros */
 const companeros = () => { const c = {}; live('cambios').concat(live('deudas')).forEach(x => { const q = (x.quien || '').trim(); if (q) c[q] = (c[q] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, 6); };
@@ -762,7 +765,7 @@ function saveCamino() {
   if (document.querySelector('[data-pe]')) { if (peNow() === 'negocio') o.pagaEnvio = 'negocio'; else delete o.pagaEnvio; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (document.getElementById('f_pedido')) { const p = gv('f_pedido'); if (p > 0) { o.pedido = p; o.pedidoPago = form.ppay || cur.pedidoPago || null; } else { o.pedido = null; o.pedidoPago = null; } }
   if (form.foto) { F.setDoc(docRef('fotos', o.id), { id: o.id, img: form.foto, updatedAt: Date.now() }).catch(() => {}); o.foto = true; }
-  save('viajes', o); closeSheet(); toast('Cambios guardados · sigue en camino');
+  save('viajes', o); syncFiado(o); closeSheet(); toast('Cambios guardados · sigue en camino');
 }
 /* Quién paga el envío y si el pedido ya está pagado (para el mensaje al cliente) */
 function cobroOpts(r) {
@@ -771,8 +774,16 @@ function cobroOpts(r) {
   <label class="chk" style="margin-top:8px"><input type="checkbox" id="f_pedpag" ${r.pedPagado ? 'checked' : ''}> El cliente ya pagó su pedido</label></div>`;
 }
 const peNow = () => { const b = document.querySelector('[data-pe].on'); return b ? b.dataset.pe : 'cliente'; };
+/* Pedido fiado por el negocio -> se anota solo en "Debo" */
+function syncFiado(o) {
+  if (!o || !o.id) return; const did = 'dv_' + o.id, cur = S.deudas[did];
+  if (hasPed(o) && o.pedidoPago === 'fiado' && !isG(o) && st(o) !== 'cancelado') {
+    if (cur && cur.pagado && !cur.deleted) return;
+    save('deudas', { ...(cur || {}), id: did, tipo: 'debo', quien: o.negocio || o.lugar || 'Negocio', monto: num(o.pedido), fecha: o.fecha, nota: 'Pedido fiado' + (o.cliente ? ' · ' + o.cliente : ''), fromViaje: o.id, pagado: false, deleted: false });
+  } else if (cur && !cur.pagado && !cur.deleted) save('deudas', { ...cur, deleted: true });
+}
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
-const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div>`;
+const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(4,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}<button type="button" class="pi" data-ppay="fiado"><span style="font-size:17px;line-height:1">🕒</span>Fiado</button></div><p class="hint" id="fiadoHint" hidden>El negocio te fía el pedido: no sale de tu dinero ahora. Se anota en "Debo" y lo pagas cuando le liquides al negocio.</p>`;
 function openForm(kind, id) {
   const F0 = FORMS[kind], c = F0.c, r = id ? { ...S[c][id] } : { fecha: ['viaje', 'gasto', 'recoger'].includes(kind) ? (tab === 'movs' ? dayView : today()) : today(), cantidad: kind === 'mant' ? 1 : '', monto: kind === 'pagoscc' && ccPend() > 0 ? ccPend() : '' };
   const entregar = kind === 'viaje' && !!id && st(r) === 'camino';
@@ -805,7 +816,7 @@ function openForm(kind, id) {
   <div class="mix" id="mixBox" hidden><div class="g3">${K3.map(k => `<div><label for="m_${k}">${PAGOS[k]}</label><input class="inp" id="m_${k}" type="number" inputmode="decimal" step="any" value="${m[k] ? esc(m[k]) : ''}"></div>`).join('')}</div><p class="hint" id="mixSum"></p></div>`;
   const saveTxt = entregar ? 'Entregar y guardar' : kind === 'recoger' && !id ? 'Guardar · voy en camino' : id ? 'Guardar cambios' : 'Guardar ' + F0.t.toLowerCase();
   openPanel(`<form id="frm" novalidate><div class="ph"><b>${title}</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  ${entregar ? `<div class="note" style="margin-bottom:6px"><span style="color:var(--amb)">${ic('bag')}</span><span>${esc(r.lugar || 'Pedido')}${hasPed(r) ? ' · adelantaste ' + $m(r.pedido) + ' en ' + esc((PAGOS[r.pedidoPago] || '').toLowerCase()) : ' · sin pedido adelantado'}</span></div>` : ''}
+  ${entregar ? `<div class="note" style="margin-bottom:6px"><span style="color:var(--amb)">${ic('bag')}</span><span>${esc(r.lugar || 'Pedido')}${hasPed(r) ? (r.pedidoPago === 'fiado' ? ' · pedido fiado de ' + $m(r.pedido) + ' (lo debes al negocio)' : ' · adelantaste ' + $m(r.pedido) + ' en ' + esc((PAGOS[r.pedidoPago] || '').toLowerCase())) : ' · sin pedido adelantado'}</span></div>` : ''}
   <div class="amtbox"><label for="f_${F0.big[0]}">${F0.big[1]}</label><input id="f_${F0.big[0]}" type="number" inputmode="decimal" step="any" placeholder="$0" value="${esc(r[F0.big[0]] ?? '')}">${kind === 'viaje' ? '<span class="tag t-amb" id="ccTag"></span>' : ''}${kind === 'viaje' ? amtChips('f_costo') + cobroOpts(r) : ''}</div>
   ${body}${payBlock}${kind === 'viaje' ? `<label class="chk" id="tcBox" hidden><input type="checkbox" id="f_tconf" ${r.tconf === false ? '' : (id && r.tconf ? 'checked' : '')}> Ya vi la transferencia en mi banco</label>
   <div id="fotoBox" style="margin-top:12px">${r.foto ? `<button class="btn wide" type="button" data-act="verfoto" style="color:var(--link)">${ic('clip')} Ver comprobante</button>` : ''}<label class="btn wide" style="margin-top:8px;cursor:pointer">${ic('clip')} ${r.foto ? 'Cambiar comprobante' : 'Adjuntar comprobante (foto)'}<input type="file" id="f_foto" accept="image/*" hidden></label><p class="hint" id="fotoHint"></p></div>` : ''}${kind === 'viaje' ? gpsNote(r, entregar ? 'entregar' : 'viaje', id) : ''}
@@ -834,6 +845,7 @@ function updForm() {
   if (ch) { if (ped > 0) { const d = formTotal() - expNow(); ch.textContent = Math.abs(d) < .01 ? 'Pedido + viaje + propina = ' + $m(expNow()) + ' ✓' : d < 0 ? 'Te pagó ' + $m(-d) + ' de menos: se registra como pérdida.' : 'Te pagó ' + $m(d) + ' de más: se suma como propina.'; ch.style.color = Math.abs(d) < .01 ? 'var(--ok)' : d < 0 ? 'var(--bad)' : 'var(--amb)'; } else ch.textContent = 'Si no adelantaste dinero, deja el monto del pedido vacío.'; }
   const pl = document.getElementById('payLbl'); if (pl && form.kind === 'viaje') pl.textContent = ped > 0 ? '¿Cómo te pagó el cliente? (total)' : 'Método de pago';
   const mb = document.getElementById('mixBox'); if (mb) mb.hidden = form.pay !== 'mixto';
+  const fh = document.getElementById('fiadoHint'); if (fh) fh.hidden = form.ppay !== 'fiado';
   const ppb = document.getElementById('ppBox'); if (ppb && form.kind === 'recoger') ppb.hidden = !(gv('f_pedido') > 0);
   const tb = document.getElementById('tcBox'); if (tb) tb.hidden = !(form.pay === 'transferencia' || (form.pay === 'mixto' && mixVals().transferencia > 0));
   const el = document.getElementById('mixSum'); if (el) { const mm = mixVals(), tot = formTotal(), sm = mm.efectivo + mm.transferencia + mm.tarjeta, d = tot - sm, ok = Math.abs(d) < .01; el.textContent = ok ? 'Cuadra: ' + $m(sm) + ' ✓' : (d > 0 ? 'Faltan ' : 'Sobran ') + $m(Math.abs(d)) + ' para llegar a ' + $m(tot); el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
@@ -872,6 +884,7 @@ function collect() {
 function submitForm(more) {
   const [o, err] = collect(); if (!o) { document.getElementById('ferr').textContent = err; return; }
   const kind = form.kind, wasEdit = !!form.id, ent = form.entregar; save(FORMS[kind].c, o);
+  if (FORMS[kind].c === 'viajes') syncFiado(o);
   if (form.foto) { const img = form.foto; F.setDoc(docRef('fotos', o.id), { id: o.id, img, updatedAt: Date.now() }).catch(e => toast('No se pudo guardar la foto: ' + (e.code || e.message))); }
   if (kind === 'recoger' && !wasEdit) captureGps(o.id, 'gpsA'); else if (ent && o.gpsA) captureGps(o.id, 'gpsB');
   if (more) { toast('Viaje guardado'); openForm(kind); } else { closeSheet(); toast(ent ? 'Pedido entregado' : kind === 'recoger' && !wasEdit ? 'En camino · ábrelo en Inicio al entregar' : wasEdit ? 'Cambios guardados' : 'Guardado'); }
@@ -1039,6 +1052,7 @@ document.addEventListener('click', async e => {
   if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); return; }
   if (d.ct) { form.ct = d.ct; document.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === d.ct)); document.getElementById('ctHint').textContent = d.ct === 'et' ? 'Tu efectivo en mano baja y tus transferencias suben.' : 'Tu efectivo en mano sube y tus transferencias bajan.'; return; }
   if (d.xq) { document.getElementById('x_quien').value = d.xq; return; }
+  if (d.dpm) { form.dpm = d.dpm; document.querySelectorAll('[data-dpm]').forEach(x => x.classList.toggle('on', x.dataset.dpm === d.dpm)); return; }
   if (d.dt) { form.dt = d.dt; document.querySelectorAll('[data-dt]').forEach(x => x.classList.toggle('on', x.dataset.dt === d.dt)); return; }
   if (d.tconf) { const v = S.viajes[d.tconf]; if (v) { save('viajes', { ...v, tconf: true }); toast('Transferencia confirmada ✓'); } return; }
   if (d.resumen) { resumenWA(d.resumen); return; }
@@ -1071,7 +1085,7 @@ document.addEventListener('click', async e => {
     case 'dsave': saveDeuda(false); break;
     case 'xsave': saveCambio(); break;
     case 'xdel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.cambios[form.id] }; save('cambios', { ...prev, deleted: true }); closeSheet(); toast('Eliminado', () => save('cambios', { ...prev, deleted: false })); break; }
-    case 'dpaid': saveDeuda(true); break;
+    case 'dpaid': if (!form.dpm) { document.getElementById('derr').textContent = 'Elige cómo se pagó (efectivo, transferencia o tarjeta).'; return; } saveDeuda(true); break;
     case 'ddel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.deudas[form.id] }; save('deudas', { ...prev, deleted: true }); closeSheet(); toast('Eliminado', () => save('deudas', { ...prev, deleted: false })); break; }
     case 'call': { const n = waNum(fv('f_tel')); if (!n) { document.getElementById('ferr').textContent = 'Escribe el teléfono del cliente (10 dígitos).'; return; } location.href = 'tel:+' + n; break; }
     case 'cnedit': { const bx = document.getElementById('cliNote'); if (!waNum(fv('f_tel'))) { document.getElementById('ferr').textContent = 'Primero escribe el teléfono del cliente.'; return; } bx.innerHTML = cliNoteHtml(fv('f_tel'), true); const i = document.getElementById('cnIn'); i && i.focus(); break; }
