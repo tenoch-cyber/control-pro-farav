@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -828,7 +828,7 @@ function openMsgs() {
 }
 /* Tarifa de envío y cotizador */
 const TRAMOS_DEF = [{ d: 3, p: 10 }, { d: 4, p: 15 }, { d: 5, p: 17 }, { d: 6, p: 19 }];
-const tarifa = () => { const t = { min: 40, inc: 3, km: 10, clima: 10, sube: 2, ...((S.meta.tarifa) || {}) }; t.sube = num(t.sube); t.tramos = (Array.isArray(t.tramos) && t.tramos.length ? t.tramos : TRAMOS_DEF.map((x, i) => i === 0 ? { d: num(t.inc), p: num(t.km) } : x)).map(x => ({ d: num(x.d), p: num(x.p) })).sort((a, b) => a.d - b.d); t.inc = t.tramos[0].d; return t; };
+const tarifa = () => { const t = { min: 40, inc: 3, km: 10, clima: 10, sube: 2, pie: 'Veracruz · Boca del Río · Antón Lizardo · 9 am a 8 pm', ...((S.meta.tarifa) || {}) }; t.sube = num(t.sube); t.tramos = (Array.isArray(t.tramos) && t.tramos.length ? t.tramos : TRAMOS_DEF.map((x, i) => i === 0 ? { d: num(t.inc), p: num(t.km) } : x)).map(x => ({ d: num(x.d), p: num(x.p) })).sort((a, b) => a.d - b.d); t.inc = t.tramos[0].d; return t; };
 const extraKm = km => Math.max(0, Math.ceil(km - num(tarifa().inc) - 0.05));
 // Cada km extra se cobra según el tramo en el que cae (el km que empieza después de "d" cuesta "p")
 function desglose(km) { const t = tarifa(), n = extraKm(km), out = []; for (let i = 0; i < n; i++) { const ini = t.inc + i; let p = t.tramos[0].p; for (const x of t.tramos) if (ini >= x.d - 1e-9) p = x.p; const L = t.tramos[t.tramos.length - 1]; if (t.tramos.length > 1 && ini >= L.d + 1 - 1e-9) p = L.p + t.sube * Math.floor(ini - L.d + 1e-9); const last = out[out.length - 1]; if (last && last.p === p) last.n++; else out.push({ n: 1, p, desde: ini }); } return out; }
@@ -836,7 +836,7 @@ const extraCost = km => desglose(km).reduce((a, x) => a + x.n * x.p, 0);
 const climaHoy = () => { try { return localStorage.getItem('cp_clima') === today(); } catch (e) { return false; } };
 const precioEnvio = (km, mal) => { const t = tarifa(); return num(t.min) + extraCost(km) + (mal ? num(t.clima) : 0); };
 const parseLL = d => { const c = coordsOf(d); if (!c) return null; const [a, b] = c.split(',').map(Number); return { lat: a, lng: b }; };
-let cotFrom = false, cotQP = 0;
+let cotFrom = false, cotQP = 0, cotKM = 0, cotMal = false;
 function openCotizar(fromForm) {
   const dest = fromForm ? fv('f_dir') : ''; cotFrom = fromForm; cotQP = 0;
   if (!fromForm) form = { kind: 'cotiza' };
@@ -859,10 +859,10 @@ async function cotizar() {
   try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000); const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${d.lng},${d.lat}?overview=false`, { signal: ac.signal }); clearTimeout(tm); const j = await r.json(); if (j && j.code === 'Ok' && j.routes[0]) km = j.routes[0].distance / 1000; } catch (e) {}
   if (km == null) { km = recta(o, d) * 1.3; tipo = 'aprox'; }
   const t = tarifa(), dg = desglose(km), base = num(t.min) + dg.reduce((a, x) => a + x.n * x.p, 0), tot = base + (mal ? num(t.clima) : 0);
-  cotQP = tot;
+  cotQP = tot; cotKM = km; cotMal = mal;
   box.innerHTML = `<div class="bdet" style="margin-top:14px"><div class="lbl">${tipo === 'ruta' ? 'Distancia por calles' : 'Distancia aproximada (sin internet)'}</div><b style="font-size:20px">${kmTxt(km)}</b>
   <div class="kv"><span>Tarifa mínima (hasta ${t.inc} km)</span><b>${$m(t.min)}</b></div>${dg.map(x => `<div class="kv"><span>${x.n} km extra × ${$m(x.p)}</span><b>+${$m(x.n * x.p)}</b></div>`).join('')}${mal ? `<div class="kv"><span>🌧️ Mal clima</span><b>+${$m(t.clima)}</b></div>` : ''}
-  <div class="kv tot"><span>Costo del envío</span><b style="font-size:20px">${$m(tot)}</b></div>${cotFrom ? `<button class="btn wide pri" type="button" data-act="quse" style="margin-top:10px">Usar ${$m(tot)} en este pedido</button>` : ''}</div>`;
+  <div class="kv tot"><span>Costo del envío</span><b style="font-size:20px">${$m(tot)}</b></div><button class="btn wide wa" type="button" data-act="qwa" style="margin-top:10px">${ic('wa')} Mandar cotización al cliente</button>${cotFrom ? `<button class="btn wide pri" type="button" data-act="quse" style="margin-top:10px">Usar ${$m(tot)} en este pedido</button>` : ''}</div>`;
 }
 function tablaTarifa(t) {
   const row = (txt, km) => { const p = num(t.min) + extraCost(km); return `<tr><td style="padding:5px 0">${txt}</td><td style="text-align:right">${$m(p)}</td><td style="text-align:right;color:var(--mute)">${$m(p + num(t.clima))}</td></tr>`; };
@@ -879,6 +879,8 @@ function openTarifa() {
   <button class="btn wide" type="button" data-act="tradd" style="margin-top:8px">+ Agregar tramo</button>
   <label for="t_sube">Después del último tramo, cada km sube</label><input class="inp" id="t_sube" type="number" inputmode="decimal" value="${esc(t.sube)}"><p class="hint" style="margin-top:4px">Ej. con $2: el último tramo cuesta $19, el siguiente km $21, luego $23… Pon 0 si quieres que se quede igual.</p>
   <div id="tPrev">${tablaTarifa(t)}</div>
+  <label for="t_pie">Texto al pie de la imagen</label><input class="inp" id="t_pie" value="${esc(t.pie)}">
+  <button class="btn wide wa" type="button" data-act="tshare" style="margin-top:12px">${ic('wa')} Compartir mi tarifa (imagen)</button>
   <div class="savebar"><button class="btn wide pri" type="button" data-act="tsave">Guardar tarifa</button><button class="btn wide" type="button" data-act="treset" style="margin-top:8px">Restaurar tarifa original</button></div></form>`);
 }
 const tramosHtml = tr => tr.map((x, i) => `<div class="g2" style="align-items:end;margin-top:6px"><div><label for="tr_d${i}" style="margin-top:4px">${i === 0 ? 'La mínima cubre hasta (km)' : 'Desde el km'}</label><input class="inp" id="tr_d${i}" data-tr="d${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.d)}"></div><div style="display:flex;gap:6px;align-items:end"><div style="flex:1"><label for="tr_p${i}" style="margin-top:4px">$ por km</label><input class="inp" id="tr_p${i}" data-tr="p${i}" type="number" inputmode="decimal" value="${esc(x.p)}"></div>${i ? `<button class="ibtn" type="button" data-trdel="${i}" aria-label="Quitar tramo" style="margin-bottom:6px">${ic('x')}</button>` : ''}</div></div>`).join('');
@@ -896,6 +898,32 @@ function resumenSemana() {
   if (dif !== null) L.push('', (dif >= 0 ? '📈 ' : '📉 ') + Math.abs(dif) + '% ' + (dif >= 0 ? 'más' : 'menos') + ' que la semana pasada (' + $r(netp) + ')');
   L.push('', '— Control Pro · Grupo Farav');
   window.open('https://wa.me/?text=' + encodeURIComponent(L.join('\n')), '_blank');
+}
+/* Imagen de la tarifa para compartir */
+async function tarifaImg(t) {
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#0a0b0d'; g.fillRect(0, 0, W, H);
+  const lime = '#b6e21f', F = (w, s) => `${w} ${s}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+  try { const im = new Image(); im.src = 'logo-farav.jpg'; await im.decode(); g.drawImage(im, W / 2 - 130, 40, 260, 260); } catch (e) {}
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = F(800, 64); g.fillText('Tarifa de envío', W / 2, 370);
+  g.fillStyle = lime; g.font = F(600, 30); g.fillText('Precio por distancia del negocio a tu domicilio', W / 2, 415);
+  const rows = [['Hasta ' + t.inc + ' km', num(t.min) + extraCost(t.inc)]]; let a = t.inc; while (rows.length < 8) { const b = Math.floor(a) + 1; rows.push([String(+(a + 0.1).toFixed(1)) + ' a ' + b + ' km', num(t.min) + extraCost(b)]); a = b; }
+  const x0 = 120, x1 = W - 120, y0 = 470, rh = 62;
+  g.fillStyle = '#16181d'; g.beginPath(); g.roundRect(x0 - 30, y0 - 20, x1 - x0 + 60, rows.length * rh + 40, 28); g.fill();
+  rows.forEach(([d, p], i) => { const y = y0 + i * rh + 42; g.textAlign = 'left'; g.fillStyle = '#e6e8eb'; g.font = F(600, 36); g.fillText(d, x0, y); g.textAlign = 'right'; g.fillStyle = i === 0 ? lime : '#fff'; g.font = F(800, 40); g.fillText('$' + p, x1, y); if (i) { g.strokeStyle = '#262a31'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y - 46); g.lineTo(x1, y - 46); g.stroke(); } });
+  let y = y0 + rows.length * rh + 80; g.textAlign = 'center';
+  if (num(t.clima)) { g.fillStyle = '#fff'; g.font = F(700, 34); g.fillText('🌧️ Con mal clima (norte, lluvia) +$' + num(t.clima), W / 2, y); y += 50; }
+  g.fillStyle = '#98a2b3'; g.font = F(500, 28); g.fillText('Cada km extra se cobra completo aunque sea una parte', W / 2, y); y += 80;
+  g.fillStyle = lime; g.font = F(700, 30); g.fillText((t.pie || '').slice(0, 60), W / 2, y);
+  g.fillStyle = '#667085'; g.font = F(500, 24); g.fillText('Grupo Farav · Entregamos con confianza', W / 2, H - 40);
+  return new Promise(ok => c.toBlob(ok, 'image/png'));
+}
+async function shareTarifa() {
+  tramosRead(); const t = { ...tarifa(), min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), sube: num(document.getElementById('t_sube').value), pie: document.getElementById('t_pie').value.trim(), tramos: [...form.tramos].sort((a, b) => a.d - b.d) }; t.inc = t.tramos[0].d;
+  const keep = S.meta.tarifa; S.meta.tarifa = t; let blob; try { blob = await tarifaImg(tarifa()); } finally { S.meta.tarifa = keep; }
+  const file = new File([blob], 'Tarifa_Grupo_Farav.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Tarifa de envío · Grupo Farav' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Imagen descargada: compártela desde tu galería o descargas');
 }
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(4,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}<button type="button" class="pi" data-ppay="fiado"><span style="font-size:17px;line-height:1">🕒</span>Fiado</button></div><p class="hint" id="fiadoHint" hidden>El negocio te fía el pedido: no sale de tu dinero ahora. Se anota en "Debo" y lo pagas cuando le liquides al negocio.</p>`;
@@ -1202,12 +1230,14 @@ document.addEventListener('click', async e => {
     case 'msave': { const t = {}; Object.keys(MSG_DEF).forEach(k => { const v = document.getElementById('mg_' + k).value; if (v.trim() && v !== MSG_DEF[k]) t[k] = v; }); save('meta', { id: 'msgs', t }); closeSheet(); toast('Mensajes guardados'); break; }
     case 'mreset': save('meta', { id: 'msgs', t: {} }); closeSheet(); toast('Mensajes originales restaurados'); break;
     case 'tarifa': openTarifa(); break;
-    case 'tsave': { tramosRead(); const tr = form.tramos.filter(x => x.d >= 0 && x.p >= 0).sort((a, b) => a.d - b.d); save('meta', { id: 'tarifa', min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), sube: num(document.getElementById('t_sube').value), inc: tr[0].d, km: tr[0].p, tramos: tr }); closeSheet(); toast('Tarifa guardada'); break; }
+    case 'tsave': { tramosRead(); const tr = form.tramos.filter(x => x.d >= 0 && x.p >= 0).sort((a, b) => a.d - b.d); save('meta', { id: 'tarifa', min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), sube: num(document.getElementById('t_sube').value), pie: document.getElementById('t_pie').value.trim(), inc: tr[0].d, km: tr[0].p, tramos: tr }); closeSheet(); toast('Tarifa guardada'); break; }
+    case 'tshare': shareTarifa(); break;
     case 'treset': save('meta', { id: 'tarifa', min: 40, clima: 10, sube: 2, inc: 3, km: 10, tramos: TRAMOS_DEF }); closeSheet(); toast('Tarifa original restaurada'); break;
     case 'tradd': { tramosRead(); const l = form.tramos[form.tramos.length - 1]; form.tramos.push({ d: l.d + 1, p: l.p + 2 }); document.getElementById('trBox').innerHTML = tramosHtml(form.tramos); tarifaPrev(); break; }
     case 'cotizar': openCotizar(true); break;
     case 'qaqui': { b.textContent = 'Buscando tu ubicación…'; getPos().then(p => { b.textContent = '📍 Estoy aquí (usar mi ubicación)'; if (p) document.getElementById('q_o').value = p.lat + ', ' + p.lng; else toast('No se pudo tomar tu ubicación'); }); break; }
     case 'qcalc': cotizar(); break;
+    case 'qwa': { const hr = new Date().getHours(), s = hr < 12 ? 'buen día' : hr < 19 ? 'buenas tardes' : 'buenas noches'; waSend(['Hola, ' + s + ' 👋', 'El costo del envío a su domicilio es de *' + $r(cotQP) + '* 🛵 (' + kmTxt(cotKM) + ')' + (cotMal ? '\nIncluye ' + $r(tarifa().clima) + ' extra por mal clima 🌧️' : ''), '', '¿Le agendo su pedido? 😊']); break; }
     case 'quse': case 'cotback': { const cs = document.getElementById('cotSheet'); if (cs) cs.remove(); if (d.act === 'quse') { const el = document.getElementById('f_costo'); el.value = cotQP; el.dispatchEvent(new Event('input', { bubbles: true })); updForm(); toast('Costo del envío: ' + $m(cotQP)); } break; }
     case 'autobk': { try { localStorage.setItem('cp_autobk', autoOn() ? '0' : '1'); } catch (x) {} toast(autoOn() ? 'Respaldo automático activado' : 'Respaldo automático desactivado'); render(); break; }
     case 'savecamino': saveCamino(); break;
