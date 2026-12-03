@@ -828,10 +828,10 @@ function openMsgs() {
 }
 /* Tarifa de envío y cotizador */
 const TRAMOS_DEF = [{ d: 3, p: 10 }, { d: 4, p: 15 }, { d: 5, p: 17 }, { d: 6, p: 19 }];
-const tarifa = () => { const t = { min: 40, inc: 3, km: 10, clima: 10, ...((S.meta.tarifa) || {}) }; t.tramos = (Array.isArray(t.tramos) && t.tramos.length ? t.tramos : TRAMOS_DEF.map((x, i) => i === 0 ? { d: num(t.inc), p: num(t.km) } : x)).map(x => ({ d: num(x.d), p: num(x.p) })).sort((a, b) => a.d - b.d); t.inc = t.tramos[0].d; return t; };
+const tarifa = () => { const t = { min: 40, inc: 3, km: 10, clima: 10, sube: 2, ...((S.meta.tarifa) || {}) }; t.sube = num(t.sube); t.tramos = (Array.isArray(t.tramos) && t.tramos.length ? t.tramos : TRAMOS_DEF.map((x, i) => i === 0 ? { d: num(t.inc), p: num(t.km) } : x)).map(x => ({ d: num(x.d), p: num(x.p) })).sort((a, b) => a.d - b.d); t.inc = t.tramos[0].d; return t; };
 const extraKm = km => Math.max(0, Math.ceil(km - num(tarifa().inc) - 0.05));
 // Cada km extra se cobra según el tramo en el que cae (el km que empieza después de "d" cuesta "p")
-function desglose(km) { const t = tarifa(), n = extraKm(km), out = []; for (let i = 0; i < n; i++) { const ini = t.inc + i; let p = t.tramos[0].p; for (const x of t.tramos) if (ini >= x.d - 1e-9) p = x.p; const last = out[out.length - 1]; if (last && last.p === p) last.n++; else out.push({ n: 1, p, desde: ini }); } return out; }
+function desglose(km) { const t = tarifa(), n = extraKm(km), out = []; for (let i = 0; i < n; i++) { const ini = t.inc + i; let p = t.tramos[0].p; for (const x of t.tramos) if (ini >= x.d - 1e-9) p = x.p; const L = t.tramos[t.tramos.length - 1]; if (t.tramos.length > 1 && ini >= L.d + 1 - 1e-9) p = L.p + t.sube * Math.floor(ini - L.d + 1e-9); const last = out[out.length - 1]; if (last && last.p === p) last.n++; else out.push({ n: 1, p, desde: ini }); } return out; }
 const extraCost = km => desglose(km).reduce((a, x) => a + x.n * x.p, 0);
 const climaHoy = () => { try { return localStorage.getItem('cp_clima') === today(); } catch (e) { return false; } };
 const precioEnvio = (km, mal) => { const t = tarifa(); return num(t.min) + extraCost(km) + (mal ? num(t.clima) : 0); };
@@ -842,7 +842,7 @@ function openCotizar(fromForm) {
   if (!fromForm) form = { kind: 'cotiza' };
   const t = tarifa();
   const html = (`<div class="ph"><b>📏 Cotizar envío</b><button class="ibtn" type="button" data-act="${fromForm ? 'cotback' : 'close'}" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  <p class="hint">Tarifa: ${$m(t.min)} hasta ${t.inc} km · km extra: ${t.tramos.map(x => 'desde ' + x.d + ' km ' + $m(x.p)).join(', ')} (cada km se cobra completo aunque sea una parte) · mal clima +${$m(t.clima)}. Se cambia en ⚙️ → Tarifa de envío.</p>
+  <p class="hint">Tarifa: ${$m(t.min)} hasta ${t.inc} km · km extra: ${t.tramos.map(x => 'desde ' + x.d + ' km ' + $m(x.p)).join(', ')}${t.sube ? ', luego +' + $m(t.sube) + ' por km' : ''} (cada km se cobra completo aunque sea una parte) · mal clima +${$m(t.clima)}. Se cambia en ⚙️ → Tarifa de envío.</p>
   <label for="q_o">Desde (negocio)</label><input class="inp" id="q_o" placeholder="Coordenadas o link con coordenadas"><button class="btn wide" type="button" data-act="qaqui" style="margin-top:8px">📍 Estoy aquí (usar mi ubicación)</button>
   <label for="q_d">Hasta (cliente)</label><input class="inp" id="q_d" value="${esc(dest)}" placeholder="Pega la ubicación que te mandó el cliente">
   <label class="chk" style="margin-top:12px"><input type="checkbox" id="q_cl" ${climaHoy() ? 'checked' : ''}> 🌧️ Mal clima hoy (norte, lluvia…) +${$m(t.clima)}</label>
@@ -866,7 +866,7 @@ async function cotizar() {
 }
 function tablaTarifa(t) {
   const row = (txt, km) => { const p = num(t.min) + extraCost(km); return `<tr><td style="padding:5px 0">${txt}</td><td style="text-align:right">${$m(p)}</td><td style="text-align:right;color:var(--mute)">${$m(p + num(t.clima))}</td></tr>`; };
-  const rows = [row('Hasta ' + t.inc + ' km', t.inc)]; let a = t.inc; const end = Math.ceil(t.tramos[t.tramos.length - 1].d) + 3;
+  const rows = [row('Hasta ' + t.inc + ' km', t.inc)]; let a = t.inc; const end = Math.ceil(t.tramos[t.tramos.length - 1].d) + 6;
   while (a < end) { const b = Math.floor(a) + 1; rows.push(row(String(+(a + 0.1).toFixed(1)) + ' a ' + b + ' km', b)); a = b; }
   return `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px"><tr style="color:var(--mute);font-size:12px"><td>Distancia</td><td style="text-align:right">Normal</td><td style="text-align:right">Mal clima</td></tr>${rows.join('')}</table>`;
 }
@@ -877,12 +877,13 @@ function openTarifa() {
   <label>Precio del km extra por tramo</label><p class="hint" style="margin-top:0">El primer tramo dice hasta dónde cubre la mínima. Cada km se cobra completo aunque sea una parte.</p>
   <div id="trBox">${tramosHtml(form.tramos)}</div>
   <button class="btn wide" type="button" data-act="tradd" style="margin-top:8px">+ Agregar tramo</button>
+  <label for="t_sube">Después del último tramo, cada km sube</label><input class="inp" id="t_sube" type="number" inputmode="decimal" value="${esc(t.sube)}"><p class="hint" style="margin-top:4px">Ej. con $2: el último tramo cuesta $19, el siguiente km $21, luego $23… Pon 0 si quieres que se quede igual.</p>
   <div id="tPrev">${tablaTarifa(t)}</div>
   <div class="savebar"><button class="btn wide pri" type="button" data-act="tsave">Guardar tarifa</button><button class="btn wide" type="button" data-act="treset" style="margin-top:8px">Restaurar tarifa original</button></div></form>`);
 }
 const tramosHtml = tr => tr.map((x, i) => `<div class="g2" style="align-items:end;margin-top:6px"><div><label for="tr_d${i}" style="margin-top:4px">${i === 0 ? 'La mínima cubre hasta (km)' : 'Desde el km'}</label><input class="inp" id="tr_d${i}" data-tr="d${i}" type="number" inputmode="decimal" step="0.5" value="${esc(x.d)}"></div><div style="display:flex;gap:6px;align-items:end"><div style="flex:1"><label for="tr_p${i}" style="margin-top:4px">$ por km</label><input class="inp" id="tr_p${i}" data-tr="p${i}" type="number" inputmode="decimal" value="${esc(x.p)}"></div>${i ? `<button class="ibtn" type="button" data-trdel="${i}" aria-label="Quitar tramo" style="margin-bottom:6px">${ic('x')}</button>` : ''}</div></div>`).join('');
 function tramosRead() { form.tramos = form.tramos.map((x, i) => ({ d: num(document.getElementById('tr_d' + i).value), p: num(document.getElementById('tr_p' + i).value) })); }
-function tarifaPrev() { tramosRead(); const t = { min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), tramos: [...form.tramos].sort((a, b) => a.d - b.d) }; t.inc = t.tramos[0].d; const keep = S.meta.tarifa; S.meta.tarifa = t; document.getElementById('tPrev').innerHTML = tablaTarifa(tarifa()); S.meta.tarifa = keep; }
+function tarifaPrev() { tramosRead(); const t = { min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), sube: num(document.getElementById('t_sube').value), tramos: [...form.tramos].sort((a, b) => a.d - b.d) }; t.inc = t.tramos[0].d; const keep = S.meta.tarifa; S.meta.tarifa = t; document.getElementById('tPrev').innerHTML = tablaTarifa(tarifa()); S.meta.tarifa = keep; }
 /* Resumen de la semana */
 function resumenSemana() {
   const a = weekStart(), s = sumRange(a, today()), pa = (() => { const d = new Date(a + 'T12:00'); d.setDate(d.getDate() - 7); return iso(d); })(), pb = (() => { const d = new Date(a + 'T12:00'); d.setDate(d.getDate() - 1); return iso(d); })(), sp = sumRange(pa, pb);
@@ -1201,8 +1202,8 @@ document.addEventListener('click', async e => {
     case 'msave': { const t = {}; Object.keys(MSG_DEF).forEach(k => { const v = document.getElementById('mg_' + k).value; if (v.trim() && v !== MSG_DEF[k]) t[k] = v; }); save('meta', { id: 'msgs', t }); closeSheet(); toast('Mensajes guardados'); break; }
     case 'mreset': save('meta', { id: 'msgs', t: {} }); closeSheet(); toast('Mensajes originales restaurados'); break;
     case 'tarifa': openTarifa(); break;
-    case 'tsave': { tramosRead(); const tr = form.tramos.filter(x => x.d >= 0 && x.p >= 0).sort((a, b) => a.d - b.d); save('meta', { id: 'tarifa', min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), inc: tr[0].d, km: tr[0].p, tramos: tr }); closeSheet(); toast('Tarifa guardada'); break; }
-    case 'treset': save('meta', { id: 'tarifa', min: 40, clima: 10, inc: 3, km: 10, tramos: TRAMOS_DEF }); closeSheet(); toast('Tarifa original restaurada'); break;
+    case 'tsave': { tramosRead(); const tr = form.tramos.filter(x => x.d >= 0 && x.p >= 0).sort((a, b) => a.d - b.d); save('meta', { id: 'tarifa', min: num(document.getElementById('t_min').value), clima: num(document.getElementById('t_cl').value), sube: num(document.getElementById('t_sube').value), inc: tr[0].d, km: tr[0].p, tramos: tr }); closeSheet(); toast('Tarifa guardada'); break; }
+    case 'treset': save('meta', { id: 'tarifa', min: 40, clima: 10, sube: 2, inc: 3, km: 10, tramos: TRAMOS_DEF }); closeSheet(); toast('Tarifa original restaurada'); break;
     case 'tradd': { tramosRead(); const l = form.tramos[form.tramos.length - 1]; form.tramos.push({ d: l.d + 1, p: l.p + 2 }); document.getElementById('trBox').innerHTML = tramosHtml(form.tramos); tarifaPrev(); break; }
     case 'cotizar': openCotizar(true); break;
     case 'qaqui': { b.textContent = 'Buscando tu ubicación…'; getPos().then(p => { b.textContent = '📍 Estoy aquí (usar mi ubicación)'; if (p) document.getElementById('q_o').value = p.lat + ', ' + p.lng; else toast('No se pudo tomar tu ubicación'); }); break; }
