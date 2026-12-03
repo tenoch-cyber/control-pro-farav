@@ -459,7 +459,7 @@ function vAcerca() {
   <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 18px"><img class="brand" src="logo-farav.jpg" alt="Grupo Farav" style="width:150px"><b style="font-size:24px">Control Pro</b><span class="lbl" style="font-size:14px">Versión ${VERSION}</span></div>
   <div class="card"><div class="kv"><span>Desarrollada por</span><b>Grupo Farav</b></div><div class="kv"><span>Propiedad de</span><b>Grupo Farav</b></div><div class="kv"><span>Cuenta</span><b style="max-width:60%;overflow:hidden;text-overflow:ellipsis">${esc(user && user.email)}</b></div><div class="kv"><span>Sincronización</span><b class="${!navigator.onLine || pend ? '' : 'gin'}">${!navigator.onLine ? 'Sin conexión' : pend ? 'Subiendo…' : 'Al día'}</b></div><div class="kv"><span>Último respaldo en Drive</span><b>${fd(bm.driveAt)}</b></div><div class="kv"><span>Última descarga</span><b>${fd(bm.localAt)}</b></div><div class="kv"><span>Registros</span><b>${DATA_COLS.reduce((a, c) => a + live(c).length, 0)}</b></div></div>
   <div class="card mt"><div class="sec"><b>Datos para cobrar</b><button type="button" data-act="cobro">${cobro().clabe ? 'Editar' : 'Agregar'}</button></div>${cobro().clabe ? `<div class="kv"><span>Banco</span><b>${esc(cobro().banco || '—')}</b></div><div class="kv"><span>CLABE</span><b>${esc(cobro().clabe)}</b></div>${cobro().titular ? `<div class="kv"><span>Titular</span><b>${esc(cobro().titular)}</b></div>` : ''}` : '<p class="hint">Agrega tu CLABE y se incluirá en el mensaje de WhatsApp al cliente.</p>'}</div>
-  <div class="card mt"><div class="sec"><b>Tarifa de envío</b><button type="button" data-act="tarifa">Editar</button></div><p class="hint">Mínimo ${$m(tarifa().min)} · ${$m(tarifa().km)} por km · mal clima +${$m(tarifa().clima)}</p></div>
+  <div class="card mt"><div class="sec"><b>Tarifa de envío</b><button type="button" data-act="tarifa">Editar</button></div><p class="hint">${$m(tarifa().min)} hasta ${tarifa().inc} km · +${$m(tarifa().km)} por km extra · mal clima +${$m(tarifa().clima)}</p></div>
   <div class="card mt"><div class="sec"><b>Mensajes de WhatsApp</b><button type="button" data-act="msgs">Editar</button></div><p class="hint">Cambia el texto de Esperando, En camino, Ya llegué y la cuenta.</p></div>
   <div class="card mt"><div class="sec"><b>Apariencia</b></div><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-theme="dark" class="${theme() === 'dark' ? 'on' : ''}">🌙 Oscuro</button><button type="button" data-theme="light" class="${theme() === 'light' ? 'on' : ''}">☀️ Claro (sol)</button></div><p class="hint">El modo claro se lee mejor en la calle a pleno sol y tiene letra un poco más grande. El oscuro ahorra batería.</p></div>
   <div class="card mt"><div class="sec"><b>Bloqueo con PIN</b><button type="button" data-act="pinset">${pinOn() ? 'Cambiar' : 'Activar'}</button></div><p class="hint">${pinOn() ? 'Activado: la app pide tu PIN al abrirla y al volver a ella después de 1 minuto.' : 'Pide un PIN de 4 números al abrir la app. Se guarda solo en este teléfono.'}</p></div>
@@ -827,9 +827,10 @@ function openMsgs() {
   <div class="savebar"><button class="btn wide pri" type="button" data-act="msave">Guardar mensajes</button><button class="btn wide" type="button" data-act="mreset" style="margin-top:8px">Restaurar los mensajes originales</button></div></form>`);
 }
 /* Tarifa de envío y cotizador */
-const tarifa = () => ({ min: 40, km: 10, clima: 10, ...((S.meta.tarifa) || {}) });
+const tarifa = () => ({ min: 40, inc: 3, km: 10, clima: 10, ...((S.meta.tarifa) || {}) });
+const extraKm = km => Math.max(0, Math.ceil(km - num(tarifa().inc) - 0.05));
 const climaHoy = () => { try { return localStorage.getItem('cp_clima') === today(); } catch (e) { return false; } };
-const precioEnvio = (km, mal) => { const t = tarifa(), k = Math.ceil(Math.max(0, km) - 0.05); return Math.max(num(t.min), k * num(t.km)) + (mal ? num(t.clima) : 0); };
+const precioEnvio = (km, mal) => { const t = tarifa(); return num(t.min) + extraKm(km) * num(t.km) + (mal ? num(t.clima) : 0); };
 const parseLL = d => { const c = coordsOf(d); if (!c) return null; const [a, b] = c.split(',').map(Number); return { lat: a, lng: b }; };
 let cotFrom = false, cotQP = 0;
 function openCotizar(fromForm) {
@@ -837,7 +838,7 @@ function openCotizar(fromForm) {
   if (!fromForm) form = { kind: 'cotiza' };
   const t = tarifa();
   const html = (`<div class="ph"><b>📏 Cotizar envío</b><button class="ibtn" type="button" data-act="${fromForm ? 'cotback' : 'close'}" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  <p class="hint">Tarifa: mínimo ${$m(t.min)} · ${$m(t.km)} por km (km redondeados hacia arriba) · mal clima +${$m(t.clima)}. Se cambia en ⚙️ → Tarifa de envío.</p>
+  <p class="hint">Tarifa: ${$m(t.min)} hasta ${t.inc} km · +${$m(t.km)} por cada km extra (aunque sea una parte) · mal clima +${$m(t.clima)}. Se cambia en ⚙️ → Tarifa de envío.</p>
   <label for="q_o">Desde (negocio)</label><input class="inp" id="q_o" placeholder="Coordenadas o link con coordenadas"><button class="btn wide" type="button" data-act="qaqui" style="margin-top:8px">📍 Estoy aquí (usar mi ubicación)</button>
   <label for="q_d">Hasta (cliente)</label><input class="inp" id="q_d" value="${esc(dest)}" placeholder="Pega la ubicación que te mandó el cliente">
   <label class="chk" style="margin-top:12px"><input type="checkbox" id="q_cl" ${climaHoy() ? 'checked' : ''}> 🌧️ Mal clima hoy (norte, lluvia…) +${$m(t.clima)}</label>
@@ -853,17 +854,18 @@ async function cotizar() {
   let km = null, tipo = 'ruta';
   try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000); const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${d.lng},${d.lat}?overview=false`, { signal: ac.signal }); clearTimeout(tm); const j = await r.json(); if (j && j.code === 'Ok' && j.routes[0]) km = j.routes[0].distance / 1000; } catch (e) {}
   if (km == null) { km = recta(o, d) * 1.3; tipo = 'aprox'; }
-  const t = tarifa(), k = Math.ceil(km - 0.05), base = Math.max(num(t.min), k * num(t.km)), tot = base + (mal ? num(t.clima) : 0);
+  const t = tarifa(), k = extraKm(km), base = num(t.min) + k * num(t.km), tot = base + (mal ? num(t.clima) : 0);
   cotQP = tot;
   box.innerHTML = `<div class="bdet" style="margin-top:14px"><div class="lbl">${tipo === 'ruta' ? 'Distancia por calles' : 'Distancia aproximada (sin internet)'}</div><b style="font-size:20px">${kmTxt(km)}</b>
-  <div class="kv"><span>${k} km × ${$m(t.km)}${k * num(t.km) < num(t.min) ? ' (aplica mínimo)' : ''}</span><b>${$m(base)}</b></div>${mal ? `<div class="kv"><span>🌧️ Mal clima</span><b>+${$m(t.clima)}</b></div>` : ''}
+  <div class="kv"><span>Tarifa mínima (hasta ${t.inc} km)</span><b>${$m(t.min)}</b></div>${k ? `<div class="kv"><span>${k} km extra × ${$m(t.km)}</span><b>+${$m(k * num(t.km))}</b></div>` : ''}${mal ? `<div class="kv"><span>🌧️ Mal clima</span><b>+${$m(t.clima)}</b></div>` : ''}
   <div class="kv tot"><span>Costo del envío</span><b style="font-size:20px">${$m(tot)}</b></div>${cotFrom ? `<button class="btn wide pri" type="button" data-act="quse" style="margin-top:10px">Usar ${$m(tot)} en este pedido</button>` : ''}</div>`;
 }
 function openTarifa() {
   const t = tarifa(); form = { kind: 'tarifa' };
   openPanel(`<form id="tfrm" novalidate><div class="ph"><b>Tarifa de envío</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  <div class="g3"><div><label for="t_min">Mínimo</label><input class="inp" id="t_min" type="number" inputmode="decimal" value="${esc(t.min)}"></div><div><label for="t_km">Por km</label><input class="inp" id="t_km" type="number" inputmode="decimal" value="${esc(t.km)}"></div><div><label for="t_cl">Mal clima</label><input class="inp" id="t_cl" type="number" inputmode="decimal" value="${esc(t.clima)}"></div></div>
-  <p class="hint">Ejemplo: 3.2 km → 4 km × ${$m(t.km)} = ${$m(4 * num(t.km))}; si sale menos del mínimo se cobra ${$m(t.min)}. Con mal clima se suman ${$m(t.clima)}.</p>
+  <div class="g2"><div><label for="t_min">Tarifa mínima</label><input class="inp" id="t_min" type="number" inputmode="decimal" value="${esc(t.min)}"></div><div><label for="t_inc">Cubre hasta (km)</label><input class="inp" id="t_inc" type="number" inputmode="decimal" step="0.5" value="${esc(t.inc)}"></div></div>
+  <div class="g2"><div><label for="t_km">Por km extra</label><input class="inp" id="t_km" type="number" inputmode="decimal" value="${esc(t.km)}"></div><div><label for="t_cl">Mal clima</label><input class="inp" id="t_cl" type="number" inputmode="decimal" value="${esc(t.clima)}"></div></div>
+  <p class="hint">Ejemplo: 3.4 km → ${$m(t.min)} + 1 km extra (${$m(t.km)}) = ${$m(num(t.min) + num(t.km))}. Cada km extra se cobra completo aunque sea una parte. Con mal clima se suman ${$m(t.clima)}.</p>
   <div class="savebar"><button class="btn wide pri" type="button" data-act="tsave">Guardar tarifa</button></div></form>`);
 }
 /* Resumen de la semana */
@@ -1183,7 +1185,7 @@ document.addEventListener('click', async e => {
     case 'msave': { const t = {}; Object.keys(MSG_DEF).forEach(k => { const v = document.getElementById('mg_' + k).value; if (v.trim() && v !== MSG_DEF[k]) t[k] = v; }); save('meta', { id: 'msgs', t }); closeSheet(); toast('Mensajes guardados'); break; }
     case 'mreset': save('meta', { id: 'msgs', t: {} }); closeSheet(); toast('Mensajes originales restaurados'); break;
     case 'tarifa': openTarifa(); break;
-    case 'tsave': { const mn = num(document.getElementById('t_min').value), km = num(document.getElementById('t_km').value), cl = num(document.getElementById('t_cl').value); save('meta', { id: 'tarifa', min: mn, km, clima: cl }); closeSheet(); toast('Tarifa guardada'); break; }
+    case 'tsave': { const mn = num(document.getElementById('t_min').value), inc = num(document.getElementById('t_inc').value), km = num(document.getElementById('t_km').value), cl = num(document.getElementById('t_cl').value); save('meta', { id: 'tarifa', min: mn, inc, km, clima: cl }); closeSheet(); toast('Tarifa guardada'); break; }
     case 'cotizar': openCotizar(true); break;
     case 'qaqui': { b.textContent = 'Buscando tu ubicación…'; getPos().then(p => { b.textContent = '📍 Estoy aquí (usar mi ubicación)'; if (p) document.getElementById('q_o').value = p.lat + ', ' + p.lng; else toast('No se pudo tomar tu ubicación'); }); break; }
     case 'qcalc': cotizar(); break;
