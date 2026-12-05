@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -373,7 +373,7 @@ function vInicio() {
 
 function caminoCard() {
   const l = enCamino(); if (!l.length) return '';
-  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) && v.pedidoPago === 'fiado' ? 'Pedido fiado ' + $m(v.pedido) + ' · se lo pagas al negocio' : hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : v.pedPagado ? 'Pedido ya pagado' : 'Sin pedido adelantado'}${v.pagaEnvio === 'negocio' ? ' · envío lo paga el negocio' : ''}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
+  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>En camino (${l.length})</b><span class="lbl">Por cobrar <b style="color:var(--amb)">${$m(porCobrar())}</b></span></div>${l.map(v => `<button class="mv" type="button" data-entregar="${esc(v.id)}"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('bag')}</span><span class="tx"><b>${esc((v.lugar || 'Pedido') + (v.negocio ? ' · ' + v.negocio : ''))}</b><small>${hasPed(v) && v.pedidoPago === 'fiado' ? 'Pedido fiado ' + $m(v.pedido) + ' · se lo pagas al negocio' : hasPed(v) ? 'Adelantaste ' + $m(v.pedido) + ' · ' + esc(PAGOS[v.pedidoPago] || '') : v.pedPagado ? 'Pedido ya pagado' : 'Sin pedido adelantado'}${v.pagaEnvio === 'negocio' ? ' · envío lo paga el negocio' : v.pagaEnvio === 'compartido' && v.negPart ? ' · cliente ' + $m(num(v.pedido) + num(v.costo) - num(v.negPart)) + ' + negocio ' + $m(v.negPart) : ''}${v.fecha !== today() ? ' · ' + esc(dayLabel(v.fecha)) : ''}</small></span><span class="btn light" style="min-height:36px;padding:0 12px;font-size:13px">Entregar</span></button>`).join('')}</div>`;
 }
 function cajaCard(d) {
   const c = caja(d);
@@ -559,7 +559,7 @@ function waSend(L) {
   window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(L.join('\n')), '_blank');
 }
 function sendWA() {
-  const ped = form.kind === 'recoger' ? gv('f_pedido') : pedNow(), env = gv('f_costo'), negEnv = peNow() === 'negocio', pp = (document.getElementById('f_pedpag') || {}).checked;
+  const ped = form.kind === 'recoger' ? gv('f_pedido') : pedNow(), env = Math.max(0, gv('f_costo') - negPartNow()), negEnv = peNow() === 'negocio', pp = (document.getElementById('f_pedpag') || {}).checked;
   if (!env && !negEnv && !ped) { document.getElementById('ferr').textContent = 'Escribe el costo del envío para mandar la cuenta.'; return; }
   const total = ped + (negEnv ? 0 : env);
   const L = [fillMsg(msgT('cta')), ''];
@@ -765,17 +765,20 @@ function saveCamino() {
   const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio;
   if (document.getElementById('f_costo')) o.costo = gv('f_costo') || null;
   if (document.getElementById('f_tips')) o.tips = gv('f_tips') || null;
-  if (document.querySelector('[data-pe]')) { if (peNow() === 'negocio') o.pagaEnvio = 'negocio'; else delete o.pagaEnvio; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
+  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (document.getElementById('f_pedido')) { const p = gv('f_pedido'); if (p > 0) { o.pedido = p; o.pedidoPago = form.ppay || cur.pedidoPago || null; } else { o.pedido = null; o.pedidoPago = null; } }
   if (form.foto) { F.setDoc(docRef('fotos', o.id), { id: o.id, img: form.foto, updatedAt: Date.now() }).catch(() => {}); o.foto = true; }
   save('viajes', o); syncFiado(o); closeSheet(); toast('Cambios guardados · sigue en camino');
 }
 /* Quién paga el envío y si el pedido ya está pagado (para el mensaje al cliente) */
 function cobroOpts(r) {
-  const neg = r.pagaEnvio === 'negocio';
-  return `<div style="text-align:left;margin-top:12px"><label style="margin-top:0">¿Quién paga el envío?</label><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-pe="cliente" class="${neg ? '' : 'on'}">👤 Cliente</button><button type="button" data-pe="negocio" class="${neg ? 'on' : ''}">🏪 Negocio</button></div>
+  const pe = r.pagaEnvio === 'negocio' || r.pagaEnvio === 'compartido' ? r.pagaEnvio : 'cliente';
+  return `<div style="text-align:left;margin-top:12px"><label style="margin-top:0">¿Quién paga el envío?</label><div class="seg" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-pe="cliente" class="${pe === 'cliente' ? 'on' : ''}">👤 Cliente</button><button type="button" data-pe="negocio" class="${pe === 'negocio' ? 'on' : ''}">🏪 Negocio</button><button type="button" data-pe="compartido" class="${pe === 'compartido' ? 'on' : ''}">🤝 Compartido</button></div>
+  <div id="npBox" ${pe === 'compartido' ? '' : 'hidden'}><label for="f_negpart">¿Cuánto del envío pone el negocio?</label><input class="inp" id="f_negpart" type="number" inputmode="decimal" step="any" value="${r.negPart ? esc(r.negPart) : ''}"><p class="hint" id="npHint"></p></div>
   <label class="chk" style="margin-top:8px"><input type="checkbox" id="f_pedpag" ${r.pedPagado ? 'checked' : ''}> El cliente ya pagó su pedido</label></div>`;
 }
+const negPartNow = () => peNow() === 'compartido' ? Math.min(gv('f_negpart'), gv('f_costo')) : 0;
+const npRefresh = () => { const h = document.getElementById('npHint'); if (!h) return; const env = gv('f_costo'), np = negPartNow(); h.textContent = env ? 'El cliente paga ' + $m(Math.max(0, env - np)) + ' del envío. En el mensaje solo verá su parte.' : ''; };
 const peNow = () => { const b = document.querySelector('[data-pe].on'); return b ? b.dataset.pe : 'cliente'; };
 /* Pedido fiado por el negocio -> se anota solo en "Debo" */
 function syncFiadoMant(o) {
@@ -988,6 +991,7 @@ function updForm() {
   if (ch) { if (ped > 0) { const d = formTotal() - expNow(); ch.textContent = Math.abs(d) < .01 ? 'Pedido + viaje + propina = ' + $m(expNow()) + ' ✓' : d < 0 ? 'Te pagó ' + $m(-d) + ' de menos: se registra como pérdida.' : 'Te pagó ' + $m(d) + ' de más: se suma como propina.'; ch.style.color = Math.abs(d) < .01 ? 'var(--ok)' : d < 0 ? 'var(--bad)' : 'var(--amb)'; } else ch.textContent = 'Si no adelantaste dinero, deja el monto del pedido vacío.'; }
   const pl = document.getElementById('payLbl'); if (pl && form.kind === 'viaje') pl.textContent = ped > 0 ? '¿Cómo te pagó el cliente? (total)' : 'Método de pago';
   const mb = document.getElementById('mixBox'); if (mb) mb.hidden = form.pay !== 'mixto';
+  npRefresh();
   const fm = document.getElementById('fiadoMant'); if (fm) fm.hidden = form.pay !== 'fiado';
   const fh = document.getElementById('fiadoHint'); if (fh) fh.hidden = form.ppay !== 'fiado';
   const ppb = document.getElementById('ppBox'); if (ppb && form.kind === 'recoger') ppb.hidden = !(gv('f_pedido') > 0);
@@ -1004,7 +1008,7 @@ function collect() {
   for (const [k, , t, req] of F0.f) { const v = document.getElementById('f_' + k).value; if (req && v.trim() === '') return [null, 'Completa los campos marcados con *.']; o[k] = t === 'number' ? (v === '' ? null : num(v)) : v.trim(); }
   if (!o.fecha) return [null, 'Elige la fecha.'];
   { const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio; }
-  if (document.querySelector('[data-pe]')) { if (peNow() === 'negocio') o.pagaEnvio = 'negocio'; else delete o.pagaEnvio; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
+  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (form.kind === 'recoger') {
     if (num(o.pedido) > 0 && !form.ppay) return [null, 'Elige cómo pagaste el pedido.'];
     o.pedidoPago = num(o.pedido) > 0 ? form.ppay : null; if (!(num(o.pedido) > 0)) o.pedido = null; o.estado = st(prev) === 'cancelado' ? 'cancelado' : 'camino';
@@ -1194,7 +1198,7 @@ document.addEventListener('click', async e => {
   if (d.amt) { const el = document.getElementById(d.for); if (el) { el.value = d.amt; el.dispatchEvent(new Event('input', { bubbles: true })); updForm(); } return; }
   if (d.deuda) { if (S.deudas[d.deuda]) openDeuda(d.deuda); return; }
   if (d.trdel != null) { tramosRead(); form.tramos.splice(+d.trdel, 1); document.getElementById('trBox').innerHTML = tramosHtml(form.tramos); tarifaPrev(); return; }
-  if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); return; }
+  if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); const nb = document.getElementById('npBox'); if (nb) nb.hidden = d.pe !== 'compartido'; npRefresh(); return; }
   if (d.ct) { form.ct = d.ct; document.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === d.ct)); document.getElementById('ctHint').textContent = d.ct === 'et' ? 'Tu efectivo en mano baja y tus transferencias suben.' : 'Tu efectivo en mano sube y tus transferencias bajan.'; return; }
   if (d.xq) { document.getElementById('x_quien').value = d.xq; return; }
   if (d.dpm) { form.dpm = d.dpm; document.querySelectorAll('[data-dpm]').forEach(x => x.classList.toggle('on', x.dataset.dpm === d.dpm)); return; }
@@ -1275,7 +1279,7 @@ function closeIfOpen() { if (document.getElementById('sheet').classList.contains
 document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('change', e => { if (e.target.id === 'f_foto') fotoPick(e.target.files && e.target.files[0]); });
 document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
-document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (form.kind === 'tarifa' && /^(t_|tr_)/.test(e.target.id || '')) { tarifaPrev(); return; } if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
+document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (form.kind === 'tarifa' && /^(t_|tr_)/.test(e.target.id || '')) { tarifaPrev(); return; } if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_negpart' || e.target.id === 'f_costo') npRefresh(); if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'dayIn' && e.target.value) { dayView = e.target.value; render(); }
   if (e.target.id === 'fondoIn') { const dd = e.target.dataset.d, v = e.target.value === '' ? 0 : num(e.target.value); if (v === fondoOf(dd)) return; save('fondos', { ...(S.fondos[dd] || {}), id: dd, fecha: dd, monto: v }); toast('Fondo fijo guardado'); }
