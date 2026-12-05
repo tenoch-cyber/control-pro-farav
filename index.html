@@ -168,7 +168,7 @@ body.nb .login{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 
 <script type="module">
 /* Control Pro v1.0.0 · Desarrollada por Grupo Farav · © 2026 Grupo Farav. Todos los derechos reservados. */
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const firebaseConfig = {
   apiKey: "AIzaSyBAhVFuxZUAEMwJI74v1lIQrMMwyMiNwlw",
@@ -261,8 +261,10 @@ const mantTot = r => num(r.cantidad || 1) * num(r.precio);
 const st = v => v.estado || 'entregado';
 const done = v => st(v) === 'entregado';
 const hasPed = v => num(v.pedido) > 0;
-const expTot = v => num(v.costo) + num(v.tips) + num(v.pedido);
-const recTot = (c, r) => c === 'pagoscc' ? num(r.monto) : c === 'gasolina' ? num(r.importe) : c === 'mant' ? mantTot(r) : isG(r) ? num(r.costo) : hasPed(r) ? (r.cobrado != null && r.cobrado !== '' ? num(r.cobrado) : expTot(r)) : num(r.costo) + num(r.tips);
+// Parte del envío que paga el negocio (no la paga el cliente)
+const negP = v => v.pagaEnvio === 'negocio' ? num(v.costo) : v.pagaEnvio === 'compartido' ? Math.min(num(v.negPart), num(v.costo)) : 0;
+const expTot = v => num(v.costo) + num(v.tips) + num(v.pedido) - negP(v);
+const recTot = (c, r) => c === 'pagoscc' ? num(r.monto) : c === 'gasolina' ? num(r.importe) : c === 'mant' ? mantTot(r) : isG(r) ? num(r.costo) : hasPed(r) ? (r.cobrado != null && r.cobrado !== '' ? num(r.cobrado) : expTot(r)) : num(r.costo) + num(r.tips) - negP(r);
 const difOf = v => hasPed(v) && done(v) && !isG(v) ? recTot('viajes', v) - expTot(v) : 0;
 const enCamino = () => live('viajes').filter(v => st(v) === 'camino').sort((a, b) => num(a.createdAt || a.updatedAt) - num(b.createdAt || b.updatedAt));
 const porCobrar = () => enCamino().reduce((a, v) => a + num(v.pedido) + num(v.costo), 0);
@@ -280,7 +282,7 @@ const fondoOf = d => { const f = S.fondos[d]; return f && !f.deleted ? num(f.mon
 function caja(d) {
   const z = () => ({ efectivo: 0, transferencia: 0, tarjeta: 0 });
   const r = { fondo: fondoOf(d), inn: z(), gst: z(), gas: z(), ccp: z(), ped: z(), sin: 0 };
-  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else if (v.pedidoPago !== 'fiado') r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); }
+  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else if (v.pedidoPago !== 'fiado') r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); if (!isG(v) && negP(v) > 0) r.inn[K3.includes(v.negPago) ? v.negPago : 'efectivo'] += negP(v); }
   for (const c of ['gasolina', 'mant', 'pagoscc']) for (const g of live(c).filter(g => g.fecha === d)) { if (g.pago === 'fiado') continue; const s = split(c, g); if (!s) { r.sin++; continue; } K3.forEach(k => (c === 'gasolina' ? r.gas : c === 'pagoscc' ? r.ccp : r.gst)[k] += s[k]); }
   r.cam = live('cambios').filter(x => x.fecha === d).reduce((a, x) => a + (x.tipo === 'et' ? -num(x.monto) : num(x.monto)), 0);
   r.dout = z(); r.din = z();
@@ -766,7 +768,7 @@ function saveCamino() {
   const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio;
   if (document.getElementById('f_costo')) o.costo = gv('f_costo') || null;
   if (document.getElementById('f_tips')) o.tips = gv('f_tips') || null;
-  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
+  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; if (pe !== 'cliente') { const nbp = document.querySelector('[data-npp].on'); o.negPago = nbp ? nbp.dataset.npp : 'efectivo'; } else delete o.negPago; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (document.getElementById('f_pedido')) { const p = gv('f_pedido'); if (p > 0) { o.pedido = p; o.pedidoPago = form.ppay || cur.pedidoPago || null; } else { o.pedido = null; o.pedidoPago = null; } }
   if (form.foto) { F.setDoc(docRef('fotos', o.id), { id: o.id, img: form.foto, updatedAt: Date.now() }).catch(() => {}); o.foto = true; }
   save('viajes', o); syncFiado(o); closeSheet(); toast('Cambios guardados · sigue en camino');
@@ -776,6 +778,7 @@ function cobroOpts(r) {
   const pe = r.pagaEnvio === 'negocio' || r.pagaEnvio === 'compartido' ? r.pagaEnvio : 'cliente';
   return `<div style="text-align:left;margin-top:12px"><label style="margin-top:0">¿Quién paga el envío?</label><div class="seg" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-pe="cliente" class="${pe === 'cliente' ? 'on' : ''}">👤 Cliente</button><button type="button" data-pe="negocio" class="${pe === 'negocio' ? 'on' : ''}">🏪 Negocio</button><button type="button" data-pe="compartido" class="${pe === 'compartido' ? 'on' : ''}">🤝 Compartido</button></div>
   <div id="npBox" ${pe === 'compartido' ? '' : 'hidden'}><label for="f_negpart">¿Cuánto del envío pone el negocio?</label><input class="inp" id="f_negpart" type="number" inputmode="decimal" step="any" value="${r.negPart ? esc(r.negPart) : ''}"><p class="hint" id="npHint"></p></div>
+  <div id="npPago" ${pe === 'cliente' ? 'hidden' : ''}><label>El negocio te pagó su parte con</label><div class="seg" style="grid-template-columns:repeat(3,1fr)">${K3.map(k => `<button type="button" class="pi${(r.negPago || 'efectivo') === k ? ' on' : ''}" data-npp="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}</div></div>
   <label class="chk" style="margin-top:8px"><input type="checkbox" id="f_pedpag" ${r.pedPagado ? 'checked' : ''}> El cliente ya pagó su pedido</label></div>`;
 }
 const negPartNow = () => peNow() === 'compartido' ? Math.min(gv('f_negpart'), gv('f_costo')) : 0;
@@ -1027,7 +1030,8 @@ function openForm(kind, id, preset) {
 }
 const gv = i => num((document.getElementById(i) || {}).value);
 const pedNow = () => form && form.kind === 'viaje' ? gv('f_pedido') : 0;
-const expNow = () => gv('f_costo') + gv('f_tips') + pedNow();
+const negNow = () => { const pe = document.querySelector('[data-pe].on') ? peNow() : 'cliente'; return pe === 'negocio' ? gv('f_costo') : pe === 'compartido' ? negPartNow() : 0; };
+const expNow = () => gv('f_costo') + gv('f_tips') + pedNow() - negNow();
 function formTotal() { const k = form.kind; if (k === 'gasolina') return gv('f_importe'); if (k === 'mant') return (gv('f_cantidad') || 1) * gv('f_precio'); if (k === 'pagoscc') return gv('f_monto'); if (k === 'gasto') return gv('f_costo'); if (k === 'viaje' && pedNow() > 0) { const cv = (document.getElementById('f_cobrado') || {}).value; return cv === '' || cv == null ? expNow() : num(cv); } return gv('f_costo') + gv('f_tips'); }
 function mixVals() { const g = k => num((document.getElementById('m_' + k) || {}).value); return { efectivo: g('efectivo'), transferencia: g('transferencia'), tarjeta: g('tarjeta') }; }
 function updForm() {
@@ -1037,7 +1041,7 @@ function updForm() {
   const co = document.getElementById('f_cobrado'), ped = pedNow();
   if (co && !form.cobEdited) co.value = ped > 0 ? +expNow().toFixed(2) : '';
   const ch = document.getElementById('cobHint');
-  if (ch) { if (ped > 0) { const d = formTotal() - expNow(); ch.textContent = Math.abs(d) < .01 ? 'Pedido + viaje + propina = ' + $m(expNow()) + ' ✓' : d < 0 ? 'Te pagó ' + $m(-d) + ' de menos: se registra como pérdida.' : 'Te pagó ' + $m(d) + ' de más: se suma como propina.'; ch.style.color = Math.abs(d) < .01 ? 'var(--ok)' : d < 0 ? 'var(--bad)' : 'var(--amb)'; } else ch.textContent = 'Si no adelantaste dinero, deja el monto del pedido vacío.'; }
+  if (ch) { if (ped > 0) { const d = formTotal() - expNow(); ch.textContent = Math.abs(d) < .01 ? (negNow() > 0 ? 'Pedido + parte del cliente = ' + $m(expNow()) + ' ✓ (el negocio puso ' + $m(negNow()) + ')' : 'Pedido + viaje + propina = ' + $m(expNow()) + ' ✓') : d < 0 ? 'Te pagó ' + $m(-d) + ' de menos: se registra como pérdida.' : 'Te pagó ' + $m(d) + ' de más: se suma como propina.'; ch.style.color = Math.abs(d) < .01 ? 'var(--ok)' : d < 0 ? 'var(--bad)' : 'var(--amb)'; } else ch.textContent = 'Si no adelantaste dinero, deja el monto del pedido vacío.'; }
   const pl = document.getElementById('payLbl'); if (pl && form.kind === 'viaje') pl.textContent = ped > 0 ? '¿Cómo te pagó el cliente? (total)' : 'Método de pago';
   const mb = document.getElementById('mixBox'); if (mb) mb.hidden = form.pay !== 'mixto';
   npRefresh();
@@ -1057,7 +1061,7 @@ function collect() {
   for (const [k, , t, req] of F0.f) { const v = document.getElementById('f_' + k).value; if (req && v.trim() === '') return [null, 'Completa los campos marcados con *.']; o[k] = t === 'number' ? (v === '' ? null : num(v)) : v.trim(); }
   if (!o.fecha) return [null, 'Elige la fecha.'];
   { const ng = fv('f_negocio'); if (isExcL(o.lugar) && ng) o.negocio = ng; else delete o.negocio; }
-  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
+  if (document.querySelector('[data-pe]')) { const pe = peNow(); if (pe === 'negocio' || pe === 'compartido') o.pagaEnvio = pe; else delete o.pagaEnvio; if (pe === 'compartido' && gv('f_negpart') > 0) o.negPart = gv('f_negpart'); else delete o.negPart; if (pe !== 'cliente') { const nbp = document.querySelector('[data-npp].on'); o.negPago = nbp ? nbp.dataset.npp : 'efectivo'; } else delete o.negPago; const pp = document.getElementById('f_pedpag'); if (pp && pp.checked) o.pedPagado = true; else delete o.pedPagado; }
   if (form.kind === 'recoger') {
     if (num(o.pedido) > 0 && !form.ppay) return [null, 'Elige cómo pagaste el pedido.'];
     o.pedidoPago = num(o.pedido) > 0 ? form.ppay : null; if (!(num(o.pedido) > 0)) o.pedido = null; o.estado = st(prev) === 'cancelado' ? 'cancelado' : 'camino';
@@ -1251,7 +1255,8 @@ document.addEventListener('click', async e => {
   if (d.ag) { if (S.agenda[d.ag]) openAgenda(d.ag); return; }
   if (d.aav) { form.aviso = +d.aav; document.querySelectorAll('[data-aav]').forEach(x => x.classList.toggle('on', x.dataset.aav === d.aav)); return; }
   if (d.agrec) { const a = S.agenda[d.agrec]; if (!a) return; openForm('recoger', null, { lugar: a.lugar, cliente: a.cliente || '', tel: a.tel || '', dir: a.dir || '', nota: a.nota || '' }); form.agendaId = a.id; return; }
-  if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); const nb = document.getElementById('npBox'); if (nb) nb.hidden = d.pe !== 'compartido'; npRefresh(); return; }
+  if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); const nb = document.getElementById('npBox'); if (nb) nb.hidden = d.pe !== 'compartido'; const npp = document.getElementById('npPago'); if (npp) npp.hidden = d.pe === 'cliente'; npRefresh(); updForm(); return; }
+  if (d.npp) { document.querySelectorAll('[data-npp]').forEach(x => x.classList.toggle('on', x.dataset.npp === d.npp)); return; }
   if (d.ct) { form.ct = d.ct; document.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === d.ct)); document.getElementById('ctHint').textContent = d.ct === 'et' ? 'Tu efectivo en mano baja y tus transferencias suben.' : 'Tu efectivo en mano sube y tus transferencias bajan.'; return; }
   if (d.xq) { document.getElementById('x_quien').value = d.xq; return; }
   if (d.dpm) { form.dpm = d.dpm; document.querySelectorAll('[data-dpm]').forEach(x => x.classList.toggle('on', x.dataset.dpm === d.dpm)); return; }
@@ -1334,7 +1339,7 @@ function closeIfOpen() { if (document.getElementById('sheet').classList.contains
 document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('change', e => { if (e.target.id === 'f_foto') fotoPick(e.target.files && e.target.files[0]); });
 document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'afrm') { e.preventDefault(); saveAgenda(); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
-document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (form.kind === 'tarifa' && /^(t_|tr_)/.test(e.target.id || '')) { tarifaPrev(); return; } if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_negpart' || e.target.id === 'f_costo') npRefresh(); if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
+document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (form.kind === 'tarifa' && /^(t_|tr_)/.test(e.target.id || '')) { tarifaPrev(); return; } if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_negpart' || e.target.id === 'f_costo') { npRefresh(); } if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'dayIn' && e.target.value) { dayView = e.target.value; render(); }
   if (e.target.id === 'fondoIn') { const dd = e.target.dataset.d, v = e.target.value === '' ? 0 : num(e.target.value); if (v === fondoOf(dd)) return; save('fondos', { ...(S.fondos[dd] || {}), id: dd, fecha: dd, monto: v }); toast('Fondo fijo guardado'); }
