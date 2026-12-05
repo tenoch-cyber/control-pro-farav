@@ -191,8 +191,8 @@ catch (e) { fs = F.getFirestore(app); }
 
 /* ---------- Estado ---------- */
 if (/netlify\.app$/.test(location.hostname)) document.body.classList.add('nb');
-const COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'deudas', 'cambios', 'meta'];
-const DATA_COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'deudas', 'cambios'];
+const COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'deudas', 'cambios', 'agenda', 'meta'];
+const DATA_COLS = ['viajes', 'gasolina', 'mant', 'fondos', 'pagoscc', 'venc', 'deudas', 'cambios', 'agenda'];
 const EXC = ['vigs', 'turepa', 'personal', 'gasto'];
 const K3 = ['efectivo', 'transferencia', 'tarjeta'];
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', mixto: 'Mixto' };
@@ -358,6 +358,7 @@ function vInicio() {
   return `<div class="hdr"><div class="t"><small>${esc(fdate(t, { weekday: 'long', day: 'numeric', month: 'long' }))}</small><b>Control Pro</b></div><div class="hdr-r">${syncPill()}${eyeBtn()}${gearBtn}</div></div>
   <div class="bal"><div><small>Dinero real de la semana</small><div class="big">${$h(w.real)}</div><small>${esc(fdate(weekStart(), { day: 'numeric', month: 'short' }))} – hoy · sin descontar Call Center</small></div>
   <div class="sub"><div><small>Hoy</small><b>${$h(h.real)}</b></div><div><small>Ganancia neta</small><b>${$h(w.neta)}</b></div></div></div>
+  ${agendaCard()}
   ${caminoCard()}
   ${alerts()}
   ${(() => { const d = new Date(); return d.getDay() === 0 && d.getHours() >= 14 && pend > 0.009 ? `<div class="alert" style="justify-content:space-between"><span style="display:flex;gap:10px;align-items:center">${ic('phone')}<span>Hoy es domingo: toca pagarle al Call Center <b>${$m(pend)}</b> · <button type="button" data-act="ressem" style="background:none;border:0;padding:0;color:var(--link);font:inherit;text-decoration:underline;cursor:pointer">resumen de la semana</button></span></span><button class="btn light" type="button" data-new="pagoscc" style="min-height:36px;padding:0 12px;font-size:13px">Abonar</button></div>` : ''; })()}
@@ -508,7 +509,7 @@ const lastPay = () => { try { return localStorage.getItem('cp_pay') || 'efectivo
 const lastPPay = () => { try { return localStorage.getItem('cp_ppay') || 'efectivo'; } catch (e) { return 'efectivo'; } };
 function openChooser() {
   openPanel(`<div class="ph"><b>¿Qué quieres registrar?</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
-  ${[['recoger', 'Recoger pedido', 'bag', 'var(--ambbg)', 'var(--amb)', 'Paso 1: pagaste el pedido y vas en camino'], ['viaje', 'Viaje', 'bike', 'var(--blubg)', 'var(--link)', 'Entregado y cobrado (con o sin pedido adelantado)'], ['gasto', 'Gasto', 'out', 'var(--badbg)', 'var(--bad)', 'Comida, recargas u otros gastos del día'], ['gasolina', 'Gasolina', 'fuel', 'var(--seg)', 'var(--ink)', 'Carga con kilometraje y litros'], ['mant', 'Servicio o refacción', 'wrench', 'var(--seg)', 'var(--ink)', 'Taller, aceite, llantas, etc.'], ['pagoscc', 'Abono al Call Center', 'phone', 'var(--ambbg)', 'var(--amb)', 'Pendiente: ' + $m(ccPend())], ['deuda', 'Me deben / Debo', 'xfer', 'var(--okbg)', 'var(--ok)', 'Dinero que te quedan a deber o que tú debes'], ['cambio', 'Cambio efectivo ↔ transferencia', 'xfer', 'var(--seg)', 'var(--mute)', 'Con un compañero: tú transfieres y te da efectivo, o al revés'], ['cotiza', 'Cotizar envío', 'nav', 'var(--blubg)', 'var(--link)', 'Calcula el precio por distancia con tu tarifa']].map(([k, l, i, bg, fg, s]) => `<button class="mv" type="button" data-new="${k}"><span class="ico" style="background:${bg};color:${fg}">${ic(i)}</span><span class="tx"><b>${l}</b><small>${esc(s)}</small></span></button>`).join('')}`);
+  ${[['recoger', 'Recoger pedido', 'bag', 'var(--ambbg)', 'var(--amb)', 'Paso 1: pagaste el pedido y vas en camino'], ['viaje', 'Viaje', 'bike', 'var(--blubg)', 'var(--link)', 'Entregado y cobrado (con o sin pedido adelantado)'], ['gasto', 'Gasto', 'out', 'var(--badbg)', 'var(--bad)', 'Comida, recargas u otros gastos del día'], ['gasolina', 'Gasolina', 'fuel', 'var(--seg)', 'var(--ink)', 'Carga con kilometraje y litros'], ['mant', 'Servicio o refacción', 'wrench', 'var(--seg)', 'var(--ink)', 'Taller, aceite, llantas, etc.'], ['pagoscc', 'Abono al Call Center', 'phone', 'var(--ambbg)', 'var(--amb)', 'Pendiente: ' + $m(ccPend())], ['deuda', 'Me deben / Debo', 'xfer', 'var(--okbg)', 'var(--ok)', 'Dinero que te quedan a deber o que tú debes'], ['cambio', 'Cambio efectivo ↔ transferencia', 'xfer', 'var(--seg)', 'var(--mute)', 'Con un compañero: tú transfieres y te da efectivo, o al revés'], ['agenda', 'Programar recolecta', 'cal', 'var(--ambbg)', 'var(--amb)', 'Para una hora más tarde, con aviso'], ['cotiza', 'Cotizar envío', 'nav', 'var(--blubg)', 'var(--link)', 'Calcula el precio por distancia con tu tarifa']].map(([k, l, i, bg, fg, s]) => `<button class="mv" type="button" data-new="${k}"><span class="ico" style="background:${bg};color:${fg}">${ic(i)}</span><span class="tx"><b>${l}</b><small>${esc(s)}</small></span></button>`).join('')}`);
 }
 function openPanel(html) { document.getElementById('panel').innerHTML = html; document.getElementById('sheet').classList.add('open'); renderLock = true; }
 function closeSheet() { document.getElementById('sheet').classList.remove('open'); renderLock = false; form = null; render(); }
@@ -928,10 +929,58 @@ async function shareTarifa() {
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Tarifa de envío · Grupo Farav' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Imagen descargada: compártela desde tu galería o descargas');
 }
+/* ---------- Recolectas programadas ---------- */
+const agWhen = a => new Date(a.fecha + 'T' + (a.hora || '00:00') + ':00');
+const agList = () => live('agenda').filter(a => !a.done && a.fecha && a.hora).sort((x, y) => agWhen(x) - agWhen(y));
+const agTxt = a => { const m = Math.round((agWhen(a) - Date.now()) / 60000); if (m < -1) return ['Atrasada ' + (-m >= 60 ? Math.floor(-m / 60) + ' h ' : '') + (-m % 60) + ' min', 'var(--bad)']; if (m <= 1) return ['¡Ahora!', 'var(--bad)']; if (m < 60) return ['En ' + m + ' min', m <= num(a.aviso || 15) ? 'var(--amb)' : 'var(--ok)']; if (a.fecha === today()) return ['Hoy ' + a.hora + ' · en ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min', 'var(--mute)']; return [fdate(a.fecha, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + a.hora, 'var(--mute)']; };
+const gcalUrl = a => { const s = a.fecha.replace(/-/g, '') + 'T' + a.hora.replace(':', '') + '00', d = agWhen(a); d.setMinutes(d.getMinutes() + 15); const e = iso(d).replace(/-/g, '') + 'T' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00'; return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('🛵 Recoger: ' + (a.lugar || 'pedido')) + '&dates=' + s + '/' + e + '&ctz=America/Mexico_City&details=' + encodeURIComponent([a.cliente ? 'Cliente: ' + a.cliente : '', a.tel ? 'Tel: ' + a.tel : '', a.dir ? 'Entrega: ' + a.dir : '', a.nota || '', 'Control Pro'].filter(Boolean).join('\n')); };
+function agendaCard() {
+  const l = agList(); if (!l.length) return '';
+  return `<div class="card mt" style="border-color:#4a3410"><div class="sec"><b>⏰ Próximas recolectas (${l.length})</b></div>${l.map(a => { const [t, c] = agTxt(a); return `<div class="mv" style="cursor:default"><button type="button" data-ag="${esc(a.id)}" style="display:flex;gap:12px;align-items:center;flex:1;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:0;cursor:pointer"><span class="ico" style="background:var(--ambbg);color:var(--amb)">${ic('cal')}</span><span class="tx"><b>${esc((a.lugar || 'Recolecta') + (a.cliente ? ' · ' + a.cliente : ''))}</b><small style="color:${c};font-weight:700">${esc(t)}</small></span></button><span style="display:flex;gap:6px"><a class="btn" href="${esc(gcalUrl(a))}" target="_blank" rel="noopener" style="min-height:36px;padding:0 10px;font-size:13px" aria-label="Agregar al calendario">📅</a><button class="btn light" type="button" data-agrec="${esc(a.id)}" style="min-height:36px;padding:0 12px;font-size:13px">Recoger</button></span></div>`; }).join('')}</div>`;
+}
+function openAgenda(id) {
+  const r = id ? { ...S.agenda[id] } : (() => { const d = new Date(Date.now() + 60 * 60000); return { fecha: today(), hora: String(d.getHours()).padStart(2, '0') + ':' + (d.getMinutes() < 30 ? '00' : '30'), aviso: 15 }; })();
+  form = { kind: 'agenda', id, del: false };
+  const lugs = [...new Set(live('viajes').filter(v => !isG(v)).map(v => v.negocio || v.lugar).filter(x => x && !EXC.includes(norm(x))))].slice(0, 40);
+  openPanel(`<form id="afrm" novalidate><div class="ph"><b>${id ? 'Editar recolecta' : '⏰ Programar recolecta'}</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
+  <div class="g2"><div><label for="a_fecha">Día</label><input class="inp" id="a_fecha" type="date" value="${esc(r.fecha)}"></div><div><label for="a_hora">Hora de recolecta *</label><input class="inp" id="a_hora" type="time" value="${esc(r.hora || '')}"></div></div>
+  <label for="a_lugar">Negocio *</label><input class="inp" id="a_lugar" list="agLug" value="${esc(r.lugar || '')}" autocapitalize="words" placeholder="Dónde recoges"><datalist id="agLug">${lugs.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  <div class="g2"><div><label for="a_cli">Cliente</label><input class="inp" id="a_cli" value="${esc(r.cliente || '')}" autocapitalize="words"></div><div><label for="a_tel">Teléfono</label><input class="inp" id="a_tel" type="tel" inputmode="tel" value="${esc(r.tel || '')}"></div></div>
+  <label for="a_dir">Dirección o ubicación de entrega</label><input class="inp" id="a_dir" value="${esc(r.dir || '')}">
+  <label for="a_nota">Nota</label><input class="inp" id="a_nota" value="${esc(r.nota || '')}">
+  <label>Avisarme antes</label><div class="seg" style="grid-template-columns:repeat(4,1fr)">${[5, 10, 15, 30].map(m => `<button type="button" data-aav="${m}" class="${num(r.aviso || 15) === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
+  <p class="hint">Con la app abierta suena y vibra a esa hora. Para que te avise aunque esté cerrada, agrégala a tu calendario al guardar.</p><p class="hint" id="aerr" style="color:var(--bad)"></p>
+  <div class="savebar"><button class="btn wide pri" type="button" data-act="asave">${id ? 'Guardar cambios' : 'Guardar recolecta'}</button>${id ? `<a class="btn wide" href="${esc(gcalUrl(r))}" target="_blank" rel="noopener" style="margin-top:8px">📅 Agregar a mi calendario</a><button class="btn wide dng" type="button" data-act="adel" style="margin-top:8px">Eliminar</button>` : ''}</div></form>`);
+  form.aviso = num(r.aviso || 15);
+}
+function saveAgenda() {
+  const g = id => document.getElementById(id).value.trim(), hora = g('a_hora'), lugar = g('a_lugar');
+  if (!hora || !lugar) { document.getElementById('aerr').textContent = 'Pon la hora y el negocio.'; return; }
+  const prev = form.id ? S.agenda[form.id] : { id: newId('ag') };
+  const a = { ...prev, fecha: g('a_fecha') || today(), hora, lugar, cliente: g('a_cli'), tel: g('a_tel'), dir: g('a_dir'), nota: g('a_nota'), aviso: form.aviso || 15, done: false };
+  save('agenda', a); agAlerted.delete(a.id);
+  if ('Notification' in window && Notification.permission === 'default') try { Notification.requestPermission(); } catch (e) {}
+  form = { kind: 'agendaok', id: a.id };
+  openPanel(`<div class="ph"><b>Recolecta guardada ✓</b><button class="ibtn" type="button" data-act="close" aria-label="Cerrar" style="border:0;background:none">${ic('x')}</button></div>
+  <p style="margin:4px 0 0"><b>${esc(lugar)}</b> · ${esc(fdate(a.fecha, { weekday: 'long', day: 'numeric', month: 'short' }))} a las <b>${esc(hora)}</b></p>
+  <p class="hint">Para que tu teléfono te avise aunque Control Pro esté cerrado, agrégala a tu calendario. Google Calendar te manda la notificación con el aviso que tengas configurado (normalmente 10 o 30 min antes).</p>
+  <a class="btn wide pri" href="${esc(gcalUrl(a))}" target="_blank" rel="noopener" style="margin-top:10px">📅 Agregar a mi calendario</a><button class="btn wide" type="button" data-act="close" style="margin-top:8px">Listo</button>`);
+}
+// Aviso dentro de la app: sonido + vibración + notificación (con la app abierta)
+const agAlerted = new Set();
+function beep() { try { const C = new (window.AudioContext || window.webkitAudioContext)(); [0, .35, .7].forEach(t => { const o = C.createOscillator(), g = C.createGain(); o.frequency.value = 880; o.connect(g); g.connect(C.destination); g.gain.setValueAtTime(.25, C.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, C.currentTime + t + .3); o.start(C.currentTime + t); o.stop(C.currentTime + t + .3); }); } catch (e) {} }
+function agNotify(msg) { try { if (!('Notification' in window) || Notification.permission !== 'granted') return; if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('Control Pro', { body: msg, icon: 'icon-192.png', vibrate: [400, 200, 400] })).catch(() => {}); else new Notification('Control Pro', { body: msg }); } catch (e) {} }
+function agTick() {
+  if (!user) return;
+  for (const a of agList()) { const m = (agWhen(a) - Date.now()) / 60000; if (m <= num(a.aviso || 15) && m > -30 && !agAlerted.has(a.id)) { agAlerted.add(a.id); const msg = 'Recolecta ' + (m <= 1 ? 'ahora' : 'en ' + Math.round(m) + ' min') + ': ' + (a.lugar || ''); toast('⏰ ' + msg); beep(); if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]); agNotify(msg); } }
+  if (tab === 'inicio' && !sheetOpen() && !document.getElementById('cotSheet') && agList().length) render();
+}
+setInterval(agTick, 30000);
 const PICO = { efectivo: 'cash', transferencia: 'xfer', tarjeta: 'card', mixto: 'mix' };
 const ppaySeg = () => `<div class="seg" style="grid-template-columns:repeat(4,1fr)" role="group" aria-label="Cómo pagaste el pedido">${K3.map(k => `<button type="button" class="pi" data-ppay="${k}">${ic(PICO[k])}${k === 'transferencia' ? 'Transf.' : PAGOS[k]}</button>`).join('')}<button type="button" class="pi" data-ppay="fiado"><span style="font-size:17px;line-height:1">🕒</span>Fiado</button></div><p class="hint" id="fiadoHint" hidden>El negocio te fía el pedido: no sale de tu dinero ahora. Se anota en "Debo" y lo pagas cuando le liquides al negocio.</p>`;
-function openForm(kind, id) {
+function openForm(kind, id, preset) {
   const F0 = FORMS[kind], c = F0.c, r = id ? { ...S[c][id] } : { fecha: ['viaje', 'gasto', 'recoger'].includes(kind) ? (tab === 'movs' ? dayView : today()) : today(), cantidad: kind === 'mant' ? 1 : '', monto: kind === 'pagoscc' && ccPend() > 0 ? ccPend() : '' };
+  if (!id && preset) Object.assign(r, preset);
   const entregar = kind === 'viaje' && !!id && st(r) === 'camino';
   const cancelado = !!id && st(r) === 'cancelado';
   form = { kind, id, entregar, pay: r.pago || (id && !entregar ? '' : lastPay()), ppay: r.pedidoPago || lastPPay(), del: false, cancel: false, cobEdited: hasPed(r) && r.cobrado != null && Math.abs(num(r.cobrado) - expTot(r)) > .009 };
@@ -1032,6 +1081,7 @@ function collect() {
 function submitForm(more) {
   const [o, err] = collect(); if (!o) { document.getElementById('ferr').textContent = err; return; }
   const kind = form.kind, wasEdit = !!form.id, ent = form.entregar; save(FORMS[kind].c, o);
+  if (form.agendaId && S.agenda[form.agendaId]) save('agenda', { ...S.agenda[form.agendaId], done: true, viaje: o.id });
   if (FORMS[kind].c === 'viajes') syncFiado(o); else if (FORMS[kind].c === 'mant') syncFiadoMant(o);
   if (form.foto) { const img = form.foto; F.setDoc(docRef('fotos', o.id), { id: o.id, img, updatedAt: Date.now() }).catch(e => toast('No se pudo guardar la foto: ' + (e.code || e.message))); }
   if (kind === 'recoger' && !wasEdit) captureGps(o.id, 'gpsA'); else if (ent && o.gpsA) captureGps(o.id, 'gpsB');
@@ -1185,7 +1235,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button,[data-go],[data-bar]'); if (!b) return;
   const d = b.dataset;
   if (d.go) { tab = d.go; try { localStorage.setItem('cp_tab', tab); } catch (x) {} closeIfOpen(); render(); scrollTo(0, 0); return; }
-  if (d.new) { if (d.new === 'deuda') openDeuda(); else if (d.new === 'cambio') openCambio(); else if (d.new === 'cotiza') openCotizar(false); else openForm(d.new); return; }
+  if (d.new) { if (d.new === 'deuda') openDeuda(); else if (d.new === 'cambio') openCambio(); else if (d.new === 'cotiza') openCotizar(false); else if (d.new === 'agenda') openAgenda(); else openForm(d.new); return; }
   if (d.edit) { const i = d.edit.indexOf('/'), c = d.edit.slice(0, i), id = d.edit.slice(i + 1); if (c === 'cambios') { if (S.cambios[id]) openCambio(id); return; } if (S[c][id]) openForm(kindOf(c, S[c][id]), id); return; }
   if (d.entregar) { if (S.viajes[d.entregar]) openForm('viaje', d.entregar); return; }
   if (d.ppay) { form.ppay = d.ppay; try { localStorage.setItem('cp_ppay', d.ppay); } catch (x) {} updForm(); return; }
@@ -1198,6 +1248,9 @@ document.addEventListener('click', async e => {
   if (d.amt) { const el = document.getElementById(d.for); if (el) { el.value = d.amt; el.dispatchEvent(new Event('input', { bubbles: true })); updForm(); } return; }
   if (d.deuda) { if (S.deudas[d.deuda]) openDeuda(d.deuda); return; }
   if (d.trdel != null) { tramosRead(); form.tramos.splice(+d.trdel, 1); document.getElementById('trBox').innerHTML = tramosHtml(form.tramos); tarifaPrev(); return; }
+  if (d.ag) { if (S.agenda[d.ag]) openAgenda(d.ag); return; }
+  if (d.aav) { form.aviso = +d.aav; document.querySelectorAll('[data-aav]').forEach(x => x.classList.toggle('on', x.dataset.aav === d.aav)); return; }
+  if (d.agrec) { const a = S.agenda[d.agrec]; if (!a) return; openForm('recoger', null, { lugar: a.lugar, cliente: a.cliente || '', tel: a.tel || '', dir: a.dir || '', nota: a.nota || '' }); form.agendaId = a.id; return; }
   if (d.pe) { document.querySelectorAll('[data-pe]').forEach(x => x.classList.toggle('on', x.dataset.pe === d.pe)); const nb = document.getElementById('npBox'); if (nb) nb.hidden = d.pe !== 'compartido'; npRefresh(); return; }
   if (d.ct) { form.ct = d.ct; document.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === d.ct)); document.getElementById('ctHint').textContent = d.ct === 'et' ? 'Tu efectivo en mano baja y tus transferencias suben.' : 'Tu efectivo en mano sube y tus transferencias bajan.'; return; }
   if (d.xq) { document.getElementById('x_quien').value = d.xq; return; }
@@ -1229,6 +1282,8 @@ document.addEventListener('click', async e => {
     case 'wa': sendWA(); break;
     case 'waesp': waEspera(); break;
     case 'wacam': waCamino(); break;
+    case 'asave': saveAgenda(); break;
+    case 'adel': { if (!form.del) { form.del = true; b.textContent = 'Toca otra vez para eliminar'; return; } const prev = { ...S.agenda[form.id] }; save('agenda', { ...prev, deleted: true }); closeSheet(); toast('Recolecta eliminada', () => save('agenda', { ...prev, deleted: false })); break; }
     case 'ressem': resumenSemana(); break;
     case 'msgs': openMsgs(); break;
     case 'msave': { const t = {}; Object.keys(MSG_DEF).forEach(k => { const v = document.getElementById('mg_' + k).value; if (v.trim() && v !== MSG_DEF[k]) t[k] = v; }); save('meta', { id: 'msgs', t }); closeSheet(); toast('Mensajes guardados'); break; }
@@ -1278,7 +1333,7 @@ document.addEventListener('click', async e => {
 function closeIfOpen() { if (document.getElementById('sheet').classList.contains('open')) { document.getElementById('sheet').classList.remove('open'); renderLock = false; form = null; } }
 document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('change', e => { if (e.target.id === 'f_foto') fotoPick(e.target.files && e.target.files[0]); });
-document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
+document.addEventListener('submit', e => { if (e.target.id === 'frm') { e.preventDefault(); submitForm(false); } else if (e.target.id === 'vfrm') { e.preventDefault(); saveVenc(false); } else if (e.target.id === 'cfrm') { e.preventDefault(); saveCobro(false); } else if (e.target.id === 'pfrm') { e.preventDefault(); savePin(); } else if (e.target.id === 'dfrm') { e.preventDefault(); saveDeuda(false); } else if (e.target.id === 'afrm') { e.preventDefault(); saveAgenda(); } else if (e.target.id === 'xfrm') { e.preventDefault(); saveCambio(); } });
 document.addEventListener('input', e => { if (e.target.id === 'movQ') { movQ = e.target.value; movSearch(movQ); return; } if (!form) return; if (form.kind === 'tarifa' && /^(t_|tr_)/.test(e.target.id || '')) { tarifaPrev(); return; } if (e.target.id === 'f_lugar') { const c = document.getElementById('lugChips'); if (c) c.innerHTML = lugChips(e.target.value); const nb = document.getElementById('negBox'); if (nb && (!!nb.innerHTML) !== isExcL(e.target.value)) nb.innerHTML = negHtml(e.target.value, fv('f_negocio')); } if (e.target.id === 'f_negocio') { const c = document.getElementById('negChips'); if (c) c.innerHTML = negChips(e.target.value); } if (e.target.id === 'f_negpart' || e.target.id === 'f_costo') npRefresh(); if (e.target.id === 'f_cliente' || e.target.id === 'f_tel') cliChips(); if (e.target.id === 'f_tel') cliNoteRefresh(); if (e.target.id && e.target.id.startsWith('m_')) updForm(); if (e.target.id === 'f_dir') { const nb = document.getElementById('navBox'); if (nb) nb.innerHTML = navBtn(e.target.value); } if (e.target.id === 'f_cobrado') form.cobEdited = e.target.value !== ''; if ((e.target.id || '').match(/^(f_|m_)/)) updForm(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'dayIn' && e.target.value) { dayView = e.target.value; render(); }
@@ -1394,7 +1449,7 @@ A.onAuthStateChanged(auth, u => {
   subscribe(); render(); lock();
   if (navigator.onLine) setTimeout(() => loadGIS().catch(() => {}), 1500);
   setTimeout(routePending, 6000);
-  setTimeout(autoTry, 5000);
+  setTimeout(autoTry, 5000); setTimeout(agTick, 3000);
 });
 
 /* ---------- Funcionar sin internet ---------- */
