@@ -281,8 +281,8 @@ const ccPend = () => ccGen() - ccPagado();
 const fondoOf = d => { const f = S.fondos[d]; return f && !f.deleted ? num(f.monto) : 0; };
 function caja(d) {
   const z = () => ({ efectivo: 0, transferencia: 0, tarjeta: 0 });
-  const r = { fondo: fondoOf(d), inn: z(), gst: z(), gas: z(), ccp: z(), ped: z(), sin: 0 };
-  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else if (v.pedidoPago !== 'fiado') r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); if (!isG(v) && negP(v) > 0) r.inn[K3.includes(v.negPago) ? v.negPago : 'efectivo'] += negP(v); }
+  const r = { fondo: fondoOf(d), inn: z(), gst: z(), gas: z(), ccp: z(), ped: z(), neg: z(), sin: 0 };
+  for (const v of live('viajes').filter(v => v.fecha === d)) { if (hasPed(v) && !isG(v)) { if (K3.includes(v.pedidoPago)) r.ped[v.pedidoPago] += num(v.pedido); else if (v.pedidoPago !== 'fiado') r.sin++; } if (!done(v)) continue; const s = split('viajes', v); if (!s) { r.sin++; continue; } K3.forEach(k => (isG(v) ? r.gst : r.inn)[k] += s[k]); if (!isG(v) && negP(v) > 0) { const k = K3.includes(v.negPago) ? v.negPago : 'efectivo'; r.inn[k] += negP(v); r.neg[k] += negP(v); } }
   for (const c of ['gasolina', 'mant', 'pagoscc']) for (const g of live(c).filter(g => g.fecha === d)) { if (g.pago === 'fiado') continue; const s = split(c, g); if (!s) { r.sin++; continue; } K3.forEach(k => (c === 'gasolina' ? r.gas : c === 'pagoscc' ? r.ccp : r.gst)[k] += s[k]); }
   r.cam = live('cambios').filter(x => x.fecha === d).reduce((a, x) => a + (x.tipo === 'et' ? -num(x.monto) : num(x.monto)), 0);
   r.dout = z(); r.din = z();
@@ -382,7 +382,7 @@ function cajaCard(d) {
   const c = caja(d);
   return `<div class="card mt"><div class="sec"><b>Corte de caja</b><span class="lbl">${esc(dayLabel(d))}</span></div>
   <div class="row" style="padding:6px 0 10px"><div><div style="font-size:14px;font-weight:600">Fondo fijo inicial</div><div class="lbl">Cambio con el que iniciaste</div></div><input class="inp" id="fondoIn" data-d="${d}" type="number" inputmode="decimal" step="any" placeholder="0" value="${c.fondo || ''}" style="width:130px;text-align:right;color:var(--ok);font-weight:700"></div>
-  <div class="kv"><span>+ Cobrado en efectivo</span><b class="gin">${$m(c.inn.efectivo)}</b></div>
+  <div class="kv"><span>+ Cobrado en efectivo${c.neg.efectivo ? ' (clientes)' : ''}</span><b class="gin">${$m(c.inn.efectivo - c.neg.efectivo)}</b></div>${c.neg.efectivo ? `<div class="kv"><span>+ Parte del envío que pagó el negocio</span><b class="gin">${$m(c.neg.efectivo)}</b></div>` : ''}
   <div class="kv"><span>− Gastos y taller en efectivo</span><b class="gout">${$m(c.gst.efectivo)}</b></div>
   ${c.ped.efectivo ? `<div class="kv"><span>− Pedidos que pagaste en efectivo</span><b class="gout">${$m(c.ped.efectivo)}</b></div>` : ''}
   <div class="kv"><span>− Gasolina en efectivo</span><b class="gout">${$m(c.gas.efectivo)}</b></div>
